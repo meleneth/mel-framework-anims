@@ -4,7 +4,7 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=%h/.local/bin/mel-framework-anims --playlist lava-lamp,barber-pole,matrix-rain,floating-spheres,burning-fuse,meshed-gears,tactical-map,aurora,electric-storm,panels,squares,rotating-checkerboard,star-wars-kid,t-maze,lightning-strike,square-painter,ramp-roll --scene-seconds 20 --shuffle --random-transitions --transition wipe --reverse-panels --brightness 72 --fps 12
+ExecStart=%h/.local/bin/mel-framework-anims --playlist lava-lamp,barber-pole,matrix-rain,floating-spheres,burning-fuse,meshed-gears,tactical-map,aurora,electric-storm,panels,squares,rotating-checkerboard,star-wars-kid,t-maze,lightning-strike,square-painter,ramp-roll,tetris,pachinko,pinball,water-wheel --scene-seconds 20 --shuffle --random-transitions --transition wipe --reverse-panels --brightness 72 --fps 12
 Restart=on-failure
 RestartSec=3
 

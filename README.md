@@ -42,8 +42,13 @@ mel-framework-anims panels --brightness 72 --fps 12
 
 The built-in scenes are `aurora`, `barber-pole`, `burning-fuse`, `electric-storm`,
 `floating-spheres`, `lava-lamp`, `lightning-strike`, `matrix-rain`, `meshed-gears`,
-`panels`, `ramp-roll`, `rotating-checkerboard`, `square-painter`, `squares`,
-`star-wars-kid`, `t-maze`, and `tactical-map`.
+`pachinko`, `panels`, `pinball`, `ramp-roll`, `rotating-checkerboard`,
+`square-painter`, `squares`, `star-wars-kid`, `t-maze`, `tactical-map`,
+`tetris`, and `water-wheel`.
+
+`water-wheel` uses a lightweight particle model: gravity and drag move two
+fluids, impacts add torque to the wheel, and denser water settles below oil.
+It is an LED-scale animation, not a numerical fluid solver.
 
 The running player exposes a user-only Unix socket. Switch it from another
 terminal without restarting the hardware process:

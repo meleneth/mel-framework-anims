@@ -18,7 +18,9 @@ class RegistryTests(unittest.TestCase):
                 "lightning-strike",
                 "matrix-rain",
                 "meshed-gears",
+                "pachinko",
                 "panels",
+                "pinball",
                 "ramp-roll",
                 "rotating-checkerboard",
                 "square-painter",
@@ -26,6 +28,8 @@ class RegistryTests(unittest.TestCase):
                 "star-wars-kid",
                 "t-maze",
                 "tactical-map",
+                "tetris",
+                "water-wheel",
             ),
         )
         for name in names():
@@ -56,7 +60,8 @@ class RegistryTests(unittest.TestCase):
             self.assertTrue(all(0 <= value <= 255 for row in later.pixels for value in row), name)
 
     def test_new_scenes_remain_active_over_a_full_playlist_slot(self):
-        for name in ("t-maze", "lightning-strike", "square-painter", "ramp-roll"):
+        for name in ("t-maze", "lightning-strike", "square-painter", "ramp-roll",
+                     "tetris", "pachinko", "pinball", "water-wheel"):
             with self.subTest(name=name):
                 frames = iter(create(name))
                 lit_counts = []
