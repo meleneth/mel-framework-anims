@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mel-framework-anims"
+version = "0.1.0"
+description = "Composable animations for paired Framework Laptop LED Matrix modules"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Mel" }]
+dependencies = []
+
+[project.scripts]
+mel-framework-anims = "mel_framework_anims.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
