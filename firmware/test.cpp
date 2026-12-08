@@ -9,7 +9,7 @@ int main(){mel::Frame f;f.dot(-1,0,255);f.dot(17,33,100);f.dot(17,33,50);CHECK(f
  mel::composite(dst,src,mel::Blend::multiply);CHECK(dst.pixels[1]==100);
  auto s0=mel::render(mel::Scene::stress,0),s1=mel::render(mel::Scene::stress,4166);for(unsigned i=0;i<s0.pixels.size();++i)CHECK(s0.pixels[i]!=s1.pixels[i]);
  mel::Frame black,white;white.pixels.fill(255);
- for(unsigned i=1;i<=4;++i){auto type=static_cast<mel::Transition>(i);CHECK(mel::transition(black,white,type,0,1000).pixels==black.pixels);CHECK(mel::transition(black,white,type,1000,1000).pixels==white.pixels);}
+ for(unsigned i=1;i<=mel::transition_max;++i){auto type=static_cast<mel::Transition>(i);CHECK(mel::transition(black,white,type,0,1000).pixels==black.pixels);CHECK(mel::transition(black,white,type,1000,1000).pixels==white.pixels);}
  CHECK(mel::transition(black,white,mel::Transition::crossfade,500,1000).pixels[0]==127);
  mel::Engine live;CHECK(live.select(1,1000000,mel::Transition::crossfade,2000000));CHECK(live.frame(1000000).pixels==mel::render(mel::Scene::barber_pole,1000000).pixels);
  const auto interrupted=live.frame(2000000);CHECK(live.select(2,2000000,mel::Transition::wipe,1000000));CHECK(live.frame(2000000).pixels==interrupted.pixels);

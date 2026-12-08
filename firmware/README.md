@@ -138,3 +138,19 @@ Opcode 14 returns active u8, pending u8, active epoch LE64, pending epoch LE64.
 Opcode 12 is a capability bitmask: bit 0 transitions, bit 1 programs.
 Both panels receive the same program and independently execute it; clock
 drift and multi-device partial command failures remain possible.
+
+## Default showcase deployment
+
+    ./firmware/flash-both.py
+    ./firmware/flash-both.py --fps 240
+    ./firmware/flash-both.py --scene panels
+    ./firmware/flash-both.py --program /path/to/program.json
+
+Default deployment uploads the looping showcase, then arms both panels.
+A scene override retains single-scene behavior. Programs remain volatile;
+power cycling still disarms the modules. Added iris (center-out elliptical
+pixel-distance reveal), shutters (center seam outward), ripple (staggered
+vertical reveal), and new interference, orbital-trails, star-tunnel scenes.
+New transition IDs 5–7 are advertised via capability bit 2. Existing IDs
+remain stable. Explicit pair assignment follows the observed left=1/right=0
+convention. New effects and deployment path need hardware benchmarking.

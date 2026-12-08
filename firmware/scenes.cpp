@@ -128,6 +128,50 @@ void gear(Frame& f,int cx,int cy,int radius,int teeth,float angle,uint8_t level)
  for(int i=0;i<4;++i){const float a=angle+tau*static_cast<float>(i)/4.f;line(f,cx,cy,cx+static_cast<int>(std::round(std::cos(a)*(r-2.f))),cy+static_cast<int>(std::round(wave(a)*(r-2.f))),static_cast<uint8_t>(level/2));}
 }
 Frame gears(float t){Frame f;const float a=t*tau/40.f;gear(f,5,7,6,12,a,190);gear(f,12,17,7,14,-a*12.f/14.f+tau/28.f,230);gear(f,4,29,5,10,a*12.f/10.f,175);return f;}
+Frame interference(float t){
+ Frame f;
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  const float dx=static_cast<float>(x),dy=static_cast<float>(y);
+  const float ax=dx-3.f-2.f*wave(t/29.f),ay=dy-9.f;
+  const float bx=dx-14.f,by=dy-25.f-3.f*wave(t/37.f);
+  const float v=wave(std::sqrt(ax*ax+ay*ay)*1.2f-t*.17f)+wave(std::sqrt(bx*bx+by*by)*1.2f-t*.13f);
+  f.dot(x,y,gray(12.f+58.f*v*v));
+ }
+ return f;
+}
+void soft_dot(Frame& f,float x,float y,float level){
+ const int ix=static_cast<int>(std::floor(x)),iy=static_cast<int>(std::floor(y));
+ const float fx=x-static_cast<float>(ix),fy=y-static_cast<float>(iy);
+ f.dot(ix,iy,gray(level*(1.f-fx)*(1.f-fy)));
+ f.dot(ix+1,iy,gray(level*fx*(1.f-fy)));
+ f.dot(ix,iy+1,gray(level*(1.f-fx)*fy));
+ f.dot(ix+1,iy+1,gray(level*fx*fy));
+}
+Frame orbits(float t){
+ Frame f;
+ for(unsigned body=0;body<3;++body){
+  Frame layer;const float b=static_cast<float>(body);
+  for(unsigned j=0;j<24;++j){
+   const float age=static_cast<float>(j),a=(t-age*.45f)*(.10f+b*.025f)+b*tau/3.f;
+   soft_dot(layer,8.5f+(5.f+b)*wave(a),16.5f+(11.f+b*2.f)*wave(a*2.f+b),255.f-age*10.f);
+  }
+  composite(f,layer,Blend::add);
+ }
+ return f;
+}
+Frame tunnel(float t){
+ Frame f;
+ for(unsigned i=0;i<32;++i){
+  uint32_t seed=0x9e3779b9u*(i+1);const float a=static_cast<float>(random_step(seed)%4096)*tau/4096.f;
+  const float initial=static_cast<float>(random_step(seed)%4096)/4096.f;
+  const float phase=initial+t*.012f;const float z=1.f-(phase-std::floor(phase));
+  const float radius=1.f/(.09f+z),level=30.f+210.f*(1.f-z);
+  const float x=8.5f+std::cos(a)*radius,y=16.5f+wave(a)*radius*1.8f;
+  soft_dot(f,x,y,level);
+  soft_dot(f,8.5f+(x-8.5f)*.88f,16.5f+(y-16.5f)*.88f,level*.35f);
+ }
+ return f;
+}
 }
 Frame render_effect(Scene scene,uint64_t elapsed_us){
  // Bounded phase avoids losing fractional precision on long-running devices.
@@ -146,6 +190,9 @@ Frame render_effect(Scene scene,uint64_t elapsed_us){
   case Scene::burning_fuse:return fuse(tick);
   case Scene::lightning_strike:return lightning(tick);
   case Scene::meshed_gears:return gears(static_cast<float>(elapsed_us%140000000)*.000012f);
+  case Scene::interference:return interference(t);
+  case Scene::orbital_trails:return orbits(t);
+  case Scene::star_tunnel:return tunnel(t);
   default:return {};
  }
 }

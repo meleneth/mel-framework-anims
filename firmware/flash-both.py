@@ -124,7 +124,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--left", default=PREFIX + "3.2:1.0")
     parser.add_argument("--right", default=PREFIX + "3.3:1.0")
-    parser.add_argument("--scene", default="panels")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--scene", help="Play a single scene instead of the default showcase")
+    selection.add_argument("--program", type=Path, help="Alternative JSON program")
     parser.add_argument("--fps", type=int, choices=range(1, 241), default=120,
                         metavar="1..240")
     parser.add_argument("--disarmed", action="store_true", help="Leave both displays dark")
@@ -181,7 +183,10 @@ def main():
     for path, side in zip(paths, (1, 0)):
         control("--device", path, "--side", str(side), "--fps", str(args.fps))
     if not args.disarmed:
-        control("--device", paths[0], "--device", paths[1], "--arm", "--switch", args.scene)
+        selection_args = ("--switch", args.scene) if args.scene else (
+            "--program", str(args.program.resolve() if args.program else ROOT / "firmware/programs/showcase.json"))
+        control("--device", paths[0], "--device", paths[1], *selection_args)
+        control("--device", paths[0], "--device", paths[1], "--arm")
     print("Both modules verified and configured.", flush=True)
 
 

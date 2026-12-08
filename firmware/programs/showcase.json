@@ -2,13 +2,19 @@
   {
     "scene": "panels",
     "seconds": 10,
-    "transition": "slide",
+    "transition": "shutters",
     "blend_seconds": 1.5
+  },
+  {
+    "scene": "interference",
+    "seconds": 12,
+    "transition": "iris",
+    "blend_seconds": 2
   },
   {
     "scene": "aurora",
     "seconds": 12,
-    "transition": "crossfade",
+    "transition": "ripple",
     "blend_seconds": 2
   },
   {
@@ -18,10 +24,16 @@
     "blend_seconds": 1
   },
   {
-    "scene": "floating-spheres",
+    "scene": "orbital-trails",
     "seconds": 12,
     "transition": "dissolve",
     "blend_seconds": 1.5
+  },
+  {
+    "scene": "star-tunnel",
+    "seconds": 12,
+    "transition": "iris",
+    "blend_seconds": 2
   },
   {
     "scene": "matrix-rain",
@@ -30,9 +42,15 @@
     "blend_seconds": 1
   },
   {
-    "scene": "lava-lamp",
+    "scene": "floating-spheres",
     "seconds": 12,
     "transition": "crossfade",
+    "blend_seconds": 2
+  },
+  {
+    "scene": "lava-lamp",
+    "seconds": 12,
+    "transition": "ripple",
     "blend_seconds": 2
   },
   {
@@ -40,5 +58,17 @@
     "seconds": 10,
     "transition": "crossfade",
     "blend_seconds": 2
+  },
+  {
+    "scene": "burning-fuse",
+    "seconds": 10,
+    "transition": "shutters",
+    "blend_seconds": 1.5
+  },
+  {
+    "scene": "squares",
+    "seconds": 10,
+    "transition": "slide",
+    "blend_seconds": 1
   }
 ]

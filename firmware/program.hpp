@@ -19,7 +19,7 @@ public:
   if(cues.empty()||cues.size()>cues_.size())return false;
   uint64_t cycle=0;
   for(const auto& c:cues){
-   if(static_cast<unsigned>(c.scene)>=names.size()||static_cast<unsigned>(c.transition)>4||
+   if(static_cast<unsigned>(c.scene)>=names.size()||static_cast<unsigned>(c.transition)>transition_max||
       !c.duration_ms||c.duration_ms>3600000||c.transition_ms>10000||c.transition_ms>c.duration_ms||
       (c.transition==Transition::cut)!=(c.transition_ms==0))return false;
    cycle+=static_cast<uint64_t>(c.duration_ms)*1000;

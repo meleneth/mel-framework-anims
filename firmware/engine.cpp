@@ -28,12 +28,21 @@ Frame transition(Frame const& a,Frame const& b,Transition type,uint64_t elapsed,
   const unsigned i=y*width+x;
   if(type==Transition::wipe)f.pixels[i]=x<shift?b.pixels[i]:a.pixels[i];
   else if(type==Transition::slide)f.pixels[i]=x+shift<width?a.pixels[i+shift]:b.pixels[i+shift-width];
+  else if(type==Transition::iris||type==Transition::shutters||type==Transition::ripple){
+   const int dx=static_cast<int>(2*x)-17,dy=static_cast<int>(2*y)-33;
+   unsigned rank=0;
+   if(type==Transition::iris)rank=static_cast<unsigned>(dx*dx+dy*dy)*255/1378;
+   else if(type==Transition::shutters)rank=static_cast<unsigned>(std::abs(dx))*255/17;
+   else rank=static_cast<unsigned>(std::clamp(static_cast<int>(y)*7+std::abs(dx)*2-17,0,255));
+   const int coverage=std::clamp(static_cast<int>(alpha)* (255+32)/255-static_cast<int>(rank),0,32);
+   f.pixels[i]=static_cast<uint8_t>(mix(a.pixels[i],b.pixels[i],static_cast<unsigned>(coverage)*255/32));
+  }
   else f.pixels[i]=bayer[y%4][x%4]*duration<16*elapsed?b.pixels[i]:a.pixels[i];
  }
  return f;
 }
 bool Engine::select(uint8_t id,uint64_t at,Transition type,uint64_t duration){
- if(id>=names.size()||duration>10000000||static_cast<unsigned>(type)>4)return false;
+ if(id>=names.size()||duration>10000000||static_cast<unsigned>(type)>transition_max)return false;
  if(type==Transition::cut||!duration)outgoing.reset();
  else {
   Outgoing next{scene,start,type,duration,{}};

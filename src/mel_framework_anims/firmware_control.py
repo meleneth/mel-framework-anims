@@ -160,7 +160,7 @@ def discover():
     return sorted(str(p) for p in Path("/dev/serial/by-id").glob("*Mel_Matrix*"))
 
 
-TRANSITIONS = ("cut", "crossfade", "wipe", "slide", "dissolve")
+TRANSITIONS = ("cut", "crossfade", "wipe", "slide", "dissolve", "iris", "shutters", "ripple")
 
 
 def switch(devices, scene, lead_us=500_000, transition="cut", duration_us=1_000_000):
@@ -168,7 +168,7 @@ def switch(devices, scene, lead_us=500_000, transition="cut", duration_us=1_000_
         raise ValueError("invalid transition or duration")
     if transition != "cut":
         for d in devices:
-            if not (d.request(12)[0] & 1):
+            if not (d.request(12)[0] & (4 if TRANSITIONS.index(transition) > 4 else 1)):
                 raise RuntimeError(f"{d.path}: transition support unavailable")
     ids = [d.scenes().index(scene) for d in devices]
     clocks = [d.clock() for d in devices]
@@ -215,7 +215,8 @@ def load_program(path):
 def start_program(devices, cues, lead_us=500_000):
     payloads = []
     for device in devices:
-        if not (device.request(12)[0] & 2):
+        capability = device.request(12)[0]
+        if not (capability & 2) or (any(mode > 4 for _, mode, _, _ in cues) and not (capability & 4)):
             raise RuntimeError(f"{device.path}: program capability missing")
         names = device.scenes()
         payloads.append(bytes((len(cues),)) + b"".join(
@@ -282,7 +283,7 @@ def main():
                 d.request(10, bytes((int(args.arm),)))
         for i, d in enumerate(devices):
             if args.assign_pair or args.side is not None:
-                d.request(4, bytes((i if args.assign_pair else args.side,)))
+                d.request(4, bytes((1-i if args.assign_pair else args.side,)))
             if args.fps is not None:
                 d.request(5, struct.pack("<H", args.fps))
             if args.list_scenes:

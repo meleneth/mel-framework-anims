@@ -79,13 +79,13 @@ Packet Controller::handle(const Packet& p,uint64_t now){
  case Op::transition:{
   if(p.size!=18)return fail(Error::bad_length);
   const auto at=u64(p.data.data()+1),duration=u64(p.data.data()+10);
-  if(p.data[0]>=names.size()||p.data[9]<1||p.data[9]>4||!duration||duration>10000000)return fail(Error::bad_value);
+  if(p.data[0]>=names.size()||p.data[9]<1||p.data[9]>transition_max||!duration||duration>10000000)return fail(Error::bad_value);
   if(at&&at<now)return fail(Error::late);
   advance(now);
   pending_program_.reset();pending_=Pending{p.data[0],at?at:now,static_cast<Transition>(p.data[9]),duration};advance(now);break;}
  case Op::capabilities:
   if(p.size)return fail(Error::bad_length);
-  r.data[1]=3;r.size=2;break;
+  r.data[1]=7;r.size=2;break;
  case Op::program:{
   if(p.size<9)return fail(Error::bad_length);
   const auto at=u64(p.data.data());
