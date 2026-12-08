@@ -1,12 +1,13 @@
 #pragma once
 #include "engine.hpp"
+#include "stats.hpp"
 #include <optional>
 #include <span>
 namespace mel {
 // Wire: 0x4d 0x46, version, opcode, sequence LE16, length LE16,
 // payload, CRC16-CCITT LE16 (version through payload).
 constexpr unsigned max_payload=  640;
-enum class Op:uint8_t { hello=1, select=2, status=3, viewport=4, rate=5, clock=6, list=7 };
+enum class Op:uint8_t { hello=1, select=2, status=3, viewport=4, rate=5, clock=6, list=7, stats=8 };
 enum class Error:uint8_t { ok, bad_length, bad_value, unknown_op, late };
 struct Packet {
  uint8_t op{};
@@ -32,6 +33,7 @@ class Controller {
  std::optional<Pending> pending_;
 public:
  Engine engine;
+ Stats stats;
  unsigned side=0, fps=120;
  void advance(uint64_t now);
  Packet handle(const Packet& p,uint64_t now);

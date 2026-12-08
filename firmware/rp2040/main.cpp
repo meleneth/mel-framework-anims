@@ -6,30 +6,61 @@
 #include "tusb.h"
 namespace {
 class Bus final:public mel::MatrixBus {
+ mel::Stats& stats_;
 public:
- Bus(){gpio_init(29);gpio_put(29,false);gpio_set_dir(29,GPIO_OUT);i2c_init(i2c1,1000000);gpio_set_function(26,GPIO_FUNC_I2C);gpio_set_function(27,GPIO_FUNC_I2C);gpio_pull_up(26);gpio_pull_up(27);}
- bool write(std::span<const uint8_t> data) override{return i2c_write_timeout_us(i2c1,0x30,data.data(),data.size(),false,5000)==static_cast<int>(data.size());}
+ explicit Bus(mel::Stats& stats):stats_(stats){gpio_init(29);gpio_put(29,false);gpio_set_dir(29,GPIO_OUT);i2c_init(i2c1,1000000);gpio_set_function(26,GPIO_FUNC_I2C);gpio_set_function(27,GPIO_FUNC_I2C);gpio_pull_up(26);gpio_pull_up(27);}
+ bool write(std::span<const uint8_t> data) override{
+  const auto start=time_us_64();
+  const auto count=i2c_write_timeout_us(i2c1,0x30,data.data(),data.size(),false,5000);
+  stats_.i2c_us+=time_us_64()-start;
+  ++stats_.i2c_transactions;
+  if(count>0)stats_.i2c_bytes+=static_cast<uint64_t>(count);
+  const bool ok=count==static_cast<int>(data.size());
+  if(!ok)++stats_.i2c_errors;
+  return ok;
+ }
  void delay_ms(unsigned n) override{sleep_ms(n);}
  void enable(bool v) override{gpio_put(29,v);}
 };
 }
 int main(){
- Bus bus;mel::Matrix matrix(bus);stdio_init_all();
- // Detect the active-low EC sleep signal using the upstream pull test.
+ mel::Controller controller;
+ Bus bus(controller.stats);mel::Matrix matrix(bus);stdio_init_all();
  gpio_init(0);gpio_pull_up(0);sleep_us(100);bool sleep_present=!gpio_get(0);
  gpio_pull_down(0);sleep_us(100);sleep_present=sleep_present||gpio_get(0);
- mel::Controller controller;mel::Decoder decoder;
+ mel::Decoder decoder;auto& stats=controller.stats;
  uint64_t deadline=0,retry=0;bool active=false;
+ unsigned previous_fps=controller.fps;
  while(true){
-  for(unsigned i=0;i<128;++i){int ch=getchar_timeout_us(0);if(ch<0)break;if(auto p=decoder.push(static_cast<uint8_t>(ch))){auto response=mel::encode(controller.handle(*p,time_us_64()));for(unsigned j=0;j<response.size;++j)putchar_raw(response.bytes[j]);}}
+  for(unsigned i=0;i<128;++i){
+   int ch=getchar_timeout_us(0);if(ch<0)break;
+   auto p=decoder.push(static_cast<uint8_t>(ch));stats.decode_errors=decoder.errors;
+   if(p){auto response=mel::encode(controller.handle(*p,time_us_64()));for(unsigned j=0;j<response.size;++j)putchar_raw(response.bytes[j]);}
+  }
   const auto now=time_us_64();controller.advance(now);
+  if(previous_fps!=controller.fps){deadline=now;previous_fps=controller.fps;}
   const bool awake=tud_mounted()&&!tud_suspended()&&(!sleep_present||gpio_get(0));
   if(!awake){if(active)matrix.off();active=false;deadline=now;}
-  else if(!active&&now>=retry){active=matrix.initialize();retry=now+1000000;deadline=now;}
+  else if(!active&&now>=retry){
+   active=matrix.initialize();if(!active)++stats.init_failures;
+   retry=time_us_64()+1000000;deadline=time_us_64();
+  }
   else if(active&&now>=deadline){
    const auto period=1000000u/controller.fps;
-   deadline+=((now-deadline)/period+1)*period;
-   if(!matrix.present(controller.engine.frame(now).viewport(controller.side))){active=false;retry=now+1000000;}
+   const auto skipped=(now-deadline)/period;
+   stats.missed+=skipped;deadline+=(skipped+1)*period;
+   const auto frame=controller.engine.frame(now).viewport(controller.side);
+   const auto rendered_at=time_us_64();
+   const auto render_time=rendered_at-now;
+   ++stats.rendered;stats.render_us+=render_time;
+   stats.render_max_us=std::max(stats.render_max_us,render_time);
+   const auto transactions=stats.i2c_transactions;
+   const bool ok=matrix.present(frame);
+   const auto present_time=time_us_64()-rendered_at;
+   stats.present_us+=present_time;
+   stats.present_max_us=std::max(stats.present_max_us,present_time);
+   if(ok){++stats.presented;if(stats.i2c_transactions!=transactions)++stats.changed_frames;}
+   else{active=false;retry=time_us_64()+1000000;}
   }
   tight_loop_contents();
  }

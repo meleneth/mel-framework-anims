@@ -35,3 +35,19 @@ class ProtocolTest(unittest.TestCase):
             switch([a,b], "panels")
         self.assertEqual(a.sent, (2, (0, 501100)))
         self.assertEqual(b.sent, (2, (0, 501200)))
+
+
+    def test_benchmark(self):
+        from mel_framework_anims.firmware_control import STAT_FIELDS, summarize_stats
+        before = dict.fromkeys(STAT_FIELDS, 0)
+        after = dict(before, uptime_us=2_000_000, rendered=240, presented=239,
+                     changed_frames=12, missed=1, render_us=24000,
+                     present_us=48000, i2c_us=100000)
+        result = summarize_stats(before, after)
+        self.assertEqual(result["render_fps"], 120)
+        self.assertEqual(result["present_fps"], 119.5)
+        self.assertEqual(result["changed_fps"], 6)
+        self.assertEqual(result["mean_render_us"], 100)
+        self.assertEqual(result["i2c_busy_pct"], 5)
+        with self.assertRaises(RuntimeError):
+            summarize_stats(after, before)

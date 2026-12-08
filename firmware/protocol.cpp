@@ -42,6 +42,11 @@ Packet Controller::handle(const Packet& p,uint64_t now){
  case Op::rate:{if(p.size!=2)return fail(Error::bad_length);const auto hz=u16(p.data.data());if(hz<1||hz>240)return fail(Error::bad_value);fps=hz;break;}
  case Op::clock:if(p.size!=0)return fail(Error::bad_length);put64(r.data.data()+1,now);r.size=9;break;
  case Op::list:if(p.size!=0)return fail(Error::bad_length);for(auto name:names){for(char ch:name)r.data[r.size++]=static_cast<uint8_t>(ch);r.data[r.size++]=0;}break;
+ case Op::stats:{
+ if(p.size!=0)return fail(Error::bad_length);
+ stats.uptime_us=now;
+ for(auto value:stats.values()){put64(r.data.data()+r.size,value);r.size+=8;}
+ break;}
  default:return fail(Error::unknown_op);
  }
  return r;

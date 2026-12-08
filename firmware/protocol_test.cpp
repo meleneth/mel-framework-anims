@@ -13,4 +13,9 @@ int main(){
  w=mel::encode(p);received.reset();for(unsigned i=0;i<w.size;++i)if(auto v=d.push(w.bytes[i]))received=v;CHECK(received);
  mel::Packet rate;rate.op=5;rate.size=2;rate.data[0]=144;CHECK(c.handle(rate,0).data[0]==0&&c.fps==144);rate.data[1]=1;CHECK(c.handle(rate,0).data[0]!=0&&c.fps==144);
  const std::array<uint8_t,9> check{'1','2','3','4','5','6','7','8','9'};CHECK(mel::crc16(check)==0x29b1);
+ mel::Packet stats;stats.op=8;c.stats.rendered=0x1234;c.stats.presented=2;
+ const auto reply=c.handle(stats,99);CHECK(reply.size==121&&reply.data[0]==0);
+ CHECK(reply.data[1]==99&&reply.data[9]==0x34&&reply.data[10]==0x12&&reply.data[17]==2);
+ stats.size=1;CHECK(c.handle(stats,100).data[0]==static_cast<uint8_t>(mel::Error::bad_length));
 }
+

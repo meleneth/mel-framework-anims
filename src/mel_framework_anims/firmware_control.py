@@ -15,6 +15,34 @@ from pathlib import Path
 MAGIC = b"MF"
 MAX_PAYLOAD = 640
 HEADER = struct.Struct("<2sBBHH")
+STAT_FIELDS = ("uptime_us", "rendered", "presented", "changed_frames", "missed", "render_us", "present_us", "i2c_us", "i2c_transactions", "i2c_bytes", "i2c_errors", "decode_errors", "init_failures", "render_max_us", "present_max_us")
+STAT_WIRE = struct.Struct("<" + "Q" * len(STAT_FIELDS))
+
+
+def summarize_stats(before, after):
+    delta = {k: after[k] - before[k] for k in STAT_FIELDS}
+    cumulative = [k for k in STAT_FIELDS if not k.endswith("_max_us")]
+    if any(delta[k] < 0 for k in cumulative) or delta["uptime_us"] <= 0:
+        raise RuntimeError("device counters reset or clock did not advance")
+    seconds = delta["uptime_us"] / 1_000_000
+    rendered = delta["rendered"]
+    return {
+        "seconds": round(seconds, 3),
+        "render_fps": round(rendered / seconds, 2),
+        "present_fps": round(delta["presented"] / seconds, 2),
+        "changed_fps": round(delta["changed_frames"] / seconds, 2),
+        "missed": delta["missed"],
+        "mean_render_us": round(delta["render_us"] / rendered, 1) if rendered else None,
+        "mean_present_us": round(delta["present_us"] / rendered, 1) if rendered else None,
+        "lifetime_max_render_us": after["render_max_us"],
+        "lifetime_max_present_us": after["present_max_us"],
+        "i2c_busy_pct": round(delta["i2c_us"] / delta["uptime_us"] * 100, 2),
+        "i2c_transactions": delta["i2c_transactions"],
+        "i2c_bytes": delta["i2c_bytes"],
+        "i2c_errors": delta["i2c_errors"],
+        "decode_errors": delta["decode_errors"],
+        "init_failures": delta["init_failures"],
+    }
 
 
 def encode(op: int, seq: int, payload: bytes = b"") -> bytes:
@@ -118,6 +146,9 @@ class Device:
             measurements.append((end - start, remote - (start + end) // 2))
         return min(measurements)
 
+    def stats(self):
+        return dict(zip(STAT_FIELDS, STAT_WIRE.unpack(self.request(8))))
+
     def status(self):
         scene, side, fps, start, pending = struct.unpack("<BBHQB", self.request(3))
         return dict(scene=scene, side=side, fps=fps, start_us=start, pending=bool(pending))
@@ -150,7 +181,11 @@ def main():
     parser.add_argument("--fps", type=int, choices=range(1, 241), metavar="1..240")
     parser.add_argument("--switch", metavar="SCENE")
     parser.add_argument("--list-scenes", action="store_true")
+    parser.add_argument("--stats", action="store_true", help="Read lifetime device counters")
+    parser.add_argument("--benchmark", type=float, metavar="SECONDS", help="Measure interval performance")
     args = parser.parse_args()
+    if args.benchmark is not None and not 0.1 <= args.benchmark <= 3600:
+        parser.error("--benchmark must be between 0.1 and 3600 seconds")
     paths = args.device or discover()
     if not paths:
         parser.error("no Mel Matrix devices found; specify --device")
@@ -174,7 +209,16 @@ def main():
         if args.switch:
             for d, (rtt, offset) in zip(devices, switch(devices, args.switch)):
                 print(f"{d.path}: clock RTT={rtt} us offset={offset} us")
+        if args.benchmark is not None:
+            if args.switch:
+                time.sleep(0.6)
+            before = [d.stats() for d in devices]
+            time.sleep(args.benchmark)
+            for d, first in zip(devices, before):
+                print(d.path, summarize_stats(first, d.stats()))
         for d in devices:
+            if args.stats:
+                print(d.path, d.stats())
             print(d.path, d.status())
 
 

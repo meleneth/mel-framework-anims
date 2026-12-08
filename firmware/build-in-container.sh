@@ -9,6 +9,7 @@ if [[ "$mode" == all || "$mode" == native ]]; then
   cmake -S firmware -B build/docker-native -G Ninja -DCMAKE_BUILD_TYPE=Release
   cmake --build build/docker-native
   ctest --test-dir build/docker-native --output-on-failure
+  PYTHONPATH=src python3 -m unittest discover -s tests -v
 fi
 if [[ "$mode" == all || "$mode" == pico ]]; then
   cmake -S firmware/rp2040 -B build/docker-pico -G Ninja -DCMAKE_BUILD_TYPE=Release

@@ -42,3 +42,17 @@ For an uninstalled checkout use PYTHONPATH=src python3 -m mel_framework_anims.fi
     mel-matrix --device LEFT --device RIGHT --assign-pair --switch barber-pole
 
 Explicit device paths are recommended for initial testing. Automatic discovery uses /dev/serial/by-id product naming, which still needs verification on hardware. Side assignment is volatile. The controller closes the ports after each invocation; the animation continues while USB remains configured. Clock synchronization is an initial offset estimate, not a continuous drift discipline. A partial switch is reported rather than silently accepted. Stop the old Python streaming service before testing.
+
+## Performance counters
+
+Opcode 8 (empty request) returns status followed by 15 little-endian uint64 values in this order:
+
+uptime_us, rendered, presented, changed_frames, missed, render_us, present_us, i2c_us, i2c_transactions, i2c_bytes, i2c_errors, decode_errors, init_failures, render_max_us, present_max_us.
+
+Counters are lifetime cumulative since boot, except maxima (lifetime peak) and uptime. Rendered counts attempts, presented counts successful logical presents including no-op frames, changed_frames counts successful presents with actual I2C writes. Missed counts skipped scheduled presentation slots while active. I2C time, transaction attempts and positively acknowledged byte counts include initialization, exclude slave address bytes and do not count partial bytes when the SDK returns an error. Present duration includes mapping and bus writes. Render duration includes viewport extraction. Neither counter proves optical refresh or atomic updates.
+
+    mel-matrix --device /dev/ttyACM0 --stats
+    mel-matrix --device /dev/ttyACM0 --switch panels --fps 120 --benchmark 10
+    mel-matrix --device /dev/ttyACM0 --switch panels --fps 240 --benchmark 10
+
+Benchmarks use differences in device counters, not host polling frequency. The two current scenes have deliberately slow visual motion, so changed FPS is expected to be lower than render FPS; a dense stress scene is still pending. Native build now runs the Python regression suite too.
