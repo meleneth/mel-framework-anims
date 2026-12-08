@@ -3,6 +3,7 @@
 #include "pico/stdlib.h"
 #include "pico/stdio_usb.h"
 #include "hardware/i2c.h"
+#include "tusb.h"
 namespace {
 class Bus final:public mel::MatrixBus {
 public:
@@ -22,7 +23,7 @@ int main(){
  while(true){
   for(unsigned i=0;i<128;++i){int ch=getchar_timeout_us(0);if(ch<0)break;if(auto p=decoder.push(static_cast<uint8_t>(ch))){auto response=mel::encode(controller.handle(*p,time_us_64()));for(unsigned j=0;j<response.size;++j)putchar_raw(response.bytes[j]);}}
   const auto now=time_us_64();controller.advance(now);
-  const bool awake=stdio_usb_connected()&&(!sleep_present||gpio_get(0));
+  const bool awake=tud_mounted()&&!tud_suspended()&&(!sleep_present||gpio_get(0));
   if(!awake){if(active)matrix.off();active=false;deadline=now;}
   else if(!active&&now>=retry){active=matrix.initialize();retry=now+1000000;deadline=now;}
   else if(active&&now>=deadline){

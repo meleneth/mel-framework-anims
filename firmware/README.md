@@ -20,14 +20,25 @@ Transport-independent byte stream intended for USB CDC. Frame: magic 4d 46, vers
 | 6 | empty | local monotonic time LE64 microseconds |
 | 7 | empty | NUL-terminated scene names in ID order |
 
-Latest valid scene selection replaces pending selection. Future changes activate only when advance(now) reaches the deadline, preserving elapsed time after late rendering. Host must translate a shared target time into each device's local clock; clock estimation and USB integration are not yet implemented. Decoder has bounded memory and CRC validation; a truncated frame may delay resynchronization until its declared length is received. Physical adapter is experimental; transitions and remaining scenes are pending.
+Latest valid scene selection replaces pending selection. Future changes activate only when advance(now) reaches the deadline, preserving elapsed time after late rendering. The host client estimates each device clock from the minimum round-trip sample and translates a common future deadline into local time. Continuous drift correction and atomic two-device commitment are not yet implemented. Decoder has bounded memory and CRC validation; a truncated frame may delay resynchronization until its declared length is received. Physical adapter is experimental; transitions and remaining scenes are pending.
 
 ## Experimental RP2040 build
 
     ./firmware/build.sh
 
-Docker is the only host build dependency. The Debian Trixie image contains ARM GCC, native GCC, CMake, Ninja and Pico SDK 2.3.1 pinned to its commit with recursive submodules. The default build runs native tests before cross-compiling. Use `./firmware/build.sh pico` for a cross-build alone. Outputs are owned by the calling user, under `build/docker-pico/`; expected output `mel_matrix.uf2`. No USB passthrough or privileged container is used. The base image and Debian package versions are not digest-pinned. Do not flash until cross-build and module revision have been verified. Supports DVT/later wiring only, not EVT. Uses GPIO 26/27 I2C1 at 1 MHz, address 0x30, GPIO29 shutdown, GPIO0 sleep detection. Scaling is fixed at 50, unused channels zero. Initialization blanks PWM before enabling software output. I2C failures disable hardware and retry after a second. USB uses SDK CDC stdio; currently requires an open host connection to illuminate. No autonomous USB disconnect operation, DMA, dual core or measured FPS yet. Verify binary transparency and USB suspend behavior before deployment. Physical DIP2 boot recovery is retained; use official Framework recovery documentation.
+Docker is the only host build dependency. The Debian Trixie image contains ARM GCC, native GCC, CMake, Ninja and Pico SDK 2.3.1 pinned to its commit with recursive submodules. The default build runs native tests before cross-compiling. Use `./firmware/build.sh pico` for a cross-build alone. Outputs are owned by the calling user, under `build/docker-pico/`; expected output `mel_matrix.uf2`. No USB passthrough or privileged container is used. The base image and Debian package versions are not digest-pinned. Do not flash until cross-build and module revision have been verified. Supports DVT/later wiring only, not EVT. Uses GPIO 26/27 I2C1 at 1 MHz, address 0x30, GPIO29 shutdown, GPIO0 sleep detection. Scaling is fixed at 50, unused channels zero. Initialization blanks PWM before enabling software output. I2C failures disable hardware and retry after a second. USB uses SDK CDC stdio; runs while USB is configured and not suspended, regardless of whether a serial client is open. No DMA, dual core or measured FPS yet. Verify binary transparency and USB suspend behavior before deployment. Physical DIP2 boot recovery is retained; use official Framework recovery documentation.
 
 Register mapping and initialization referenced from FrameworkComputer/is31fl3741-rs src/devices.rs and src/lib.rs, and FrameworkComputer/inputmodule-rs ledmatrix/src/main.rs and fl16-inputmodules/src/led_hal.rs. Mapping is the DVT CALC_PIXEL table expressed as linear register offsets; not EVT. The upstream sources should be pinned and license notices reviewed before distributing firmware.
 
-The container build has not yet been executed on a Docker-capable host.
+The previous revision produced a UF2 on the owner's Docker host. Rebuild this revision before flashing.
+
+## Linux controller
+
+Install the package normally with pip, which provides the mel-matrix executable.
+For an uninstalled checkout use PYTHONPATH=src python3 -m mel_framework_anims.firmware_control.
+
+    mel-matrix --device /dev/ttyACM0 --list-scenes
+    mel-matrix --device /dev/ttyACM0 --side 0 --fps 120 --switch panels
+    mel-matrix --device LEFT --device RIGHT --assign-pair --switch barber-pole
+
+Explicit device paths are recommended for initial testing. Automatic discovery uses /dev/serial/by-id product naming, which still needs verification on hardware. Side assignment is volatile. The controller closes the ports after each invocation; the animation continues while USB remains configured. Clock synchronization is an initial offset estimate, not a continuous drift discipline. A partial switch is reported rather than silently accepted. Stop the old Python streaming service before testing.

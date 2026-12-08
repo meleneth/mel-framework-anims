@@ -14,6 +14,7 @@ dependencies = []
 
 [project.scripts]
 mel-framework-anims = "mel_framework_anims.cli:main"
+mel-matrix = "mel_framework_anims.firmware_control:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
