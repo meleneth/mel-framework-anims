@@ -92,3 +92,11 @@ Do not load or erase flash during backup. Confirm physical flash capacity and pr
     ./firmware/flash-both.py --disarmed
 
 Run as the normal Docker user. Defaults to the observed Framework USB paths 3.2 (left) and 3.3 (right); override with --left and --right for other machines. Stops the legacy service, builds and tests, enters ROM on one module at a time, saves and verifies any stock firmware before writing, verifies the new image and checks the custom protocol before proceeding. Existing stock backups are never overwritten. The first stock backup is expected to be a 1 MiB flash UF2 (2 MiB on disk). Assigns observed viewport convention left=1/right=0 and schedules a common scene start. Fails closed on unexpected USB topology or missing backup. A failure may leave one module updated or in ROM; inspect before retrying. No automatic rollback. Physical BOOTSEL access remains unverified. This script is not yet tested on hardware.
+
+## Native scene expansion
+
+New scenes: aurora, lava-lamp, matrix-rain, rotating-checkerboard, floating-spheres, electric-storm, storm-curtain, stress. Existing IDs remain stable. Effects are elapsed-time functions over the entire canvas; aurora, spheres and storm use a compositor with explicit grayscale masks, opacity, over/add/max/multiply. Storm-curtain layers aurora and electric-storm. These are native adaptations, not pixel-exact Python ports. Floating-point phase wraps hourly; no stateful physics or transitions in this revision. Stress changes all pixels at the tested frame rates and is intended for short benchmarks, not sustained display use.
+
+    ./firmware/flash-both.py --fps 120 --scene storm-curtain
+    mel-matrix --switch stress --fps 120 --benchmark 10
+    mel-matrix --switch aurora

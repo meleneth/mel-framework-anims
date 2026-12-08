@@ -1,4 +1,5 @@
 #include "engine.hpp"
+#include "scenes.hpp"
 namespace mel {
 Frame render(Scene scene,uint64_t elapsed_us){
  Frame f;
@@ -11,6 +12,7 @@ Frame render(Scene scene,uint64_t elapsed_us){
  const int t=static_cast<int>((phase%2000000)*1024/2000000);const int s=t*t*(3072-2*t)/1048576;
  for(unsigned i=0;i<4;++i){const auto interpolate=[&](unsigned d){const int n=layouts[a][i][d]*1024+(layouts[b][i][d]-layouts[a][i][d])*s;return (n>=0?n+512:n-512)/1024;};const int x=interpolate(0),y=interpolate(1);const auto v=static_cast<uint8_t>(110+i*40);f.rect(x,y,7,7,v,false);f.rect(x+2,y+2,3,3,static_cast<uint8_t>(v/2));}
  }
+ else return render_effect(scene,elapsed_us);
  return f;
 }
 }

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(mel_firmware_core LANGUAGES CXX)
-add_library(mel_engine engine.cpp protocol.cpp matrix.cpp)
+add_library(mel_engine engine.cpp scenes.cpp protocol.cpp matrix.cpp)
 target_compile_features(mel_engine PUBLIC cxx_std_20)
 target_compile_options(mel_engine PRIVATE -Wall -Wextra -Wconversion -Werror)
 enable_testing()

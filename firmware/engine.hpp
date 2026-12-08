@@ -11,8 +11,8 @@ struct Frame {
  void rect(int x,int y,int w,int h,uint8_t v,bool fill=true){for(int j=0;j<h;++j)for(int i=0;i<w;++i)if(fill||i==0||j==0||i==w-1||j==h-1)dot(x+i,y+j,v);}
  std::array<uint8_t,306> viewport(unsigned side) const {std::array<uint8_t,306> out{};if(side>1)return out;for(unsigned y=0;y<34;++y)for(unsigned x=0;x<9;++x)out[y*9+x]=pixels[y*18+side*9+x];return out;}
 };
-enum class Scene:uint8_t { barber_pole, panels };
-constexpr std::array<std::string_view,2> names{"barber-pole","panels"};
+enum class Scene:uint8_t { barber_pole, panels, aurora, lava_lamp, matrix_rain, rotating_checkerboard, floating_spheres, electric_storm, storm_curtain, stress };
+constexpr std::array<std::string_view,10> names{"barber-pole","panels","aurora","lava-lamp","matrix-rain","rotating-checkerboard","floating-spheres","electric-storm","storm-curtain","stress"};
 Frame render(Scene scene,uint64_t elapsed_us);
 struct Engine {
  Scene scene=Scene::barber_pole;
