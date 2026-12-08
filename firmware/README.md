@@ -84,3 +84,11 @@ With exactly one RP2040 in ROM mode:
     ./firmware/picotool.sh verify /backups/matrix-port-3.2-stock.uf2
 
 Do not load or erase flash during backup. Confirm physical flash capacity and preserve the backup before proceeding. Container USB access and the new picotool build remain hardware-unverified.
+
+## Sequential dual-module deployment
+
+    ./firmware/flash-both.py
+    ./firmware/flash-both.py --fps 240 --scene panels
+    ./firmware/flash-both.py --disarmed
+
+Run as the normal Docker user. Defaults to the observed Framework USB paths 3.2 (left) and 3.3 (right); override with --left and --right for other machines. Stops the legacy service, builds and tests, enters ROM on one module at a time, saves and verifies any stock firmware before writing, verifies the new image and checks the custom protocol before proceeding. Existing stock backups are never overwritten. The first stock backup is expected to be a 1 MiB flash UF2 (2 MiB on disk). Assigns observed viewport convention left=1/right=0 and schedules a common scene start. Fails closed on unexpected USB topology or missing backup. A failure may leave one module updated or in ROM; inspect before retrying. No automatic rollback. Physical BOOTSEL access remains unverified. This script is not yet tested on hardware.
