@@ -11,5 +11,15 @@ RUN git init /opt/pico-sdk \
     && git -C /opt/pico-sdk checkout --detach FETCH_HEAD \
     && git -C /opt/pico-sdk submodule update --init --recursive --depth=1
 ENV PICO_SDK_PATH=/opt/pico-sdk
+ARG PICOTOOL_REV=6f6458d792b93685a11423b244a585eaa99eafcf
+RUN git init /opt/picotool \
+    && git -C /opt/picotool remote add origin https://github.com/raspberrypi/picotool.git \
+    && git -C /opt/picotool fetch --depth=1 origin "${PICOTOOL_REV}" \
+    && git -C /opt/picotool checkout --detach FETCH_HEAD \
+    && git -C /opt/picotool submodule update --init --recursive --depth=1 \
+    && cmake -S /opt/picotool -B /opt/picotool-build -G Ninja -DPICOTOOL_NO_LIBUSB=OFF -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build /opt/picotool-build --parallel 4 \
+    && cmake --install /opt/picotool-build \
+    && ldd /usr/local/bin/picotool | grep libusb
 WORKDIR /workspace
 ENTRYPOINT ["/bin/bash", "/workspace/firmware/build-in-container.sh"]

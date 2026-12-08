@@ -72,3 +72,15 @@ Use one explicit custom device path at a time, never both. The 1200 baud command
     mel-matrix --device /dev/ttyACM0 --disarm
 
 The watchdog cannot protect against broken boot2, invalid startup code, loss of USB hardware or failure before watchdog setup. No hardware test of this recovery implementation has been performed yet.
+
+## USB recovery utility
+
+The container builds a separate USB-enabled picotool 2.3.0 pinned to its commit. The SDK-generated picotool is intentionally file-only and cannot access devices. The wrapper exposes USB character devices without privileged mode, mounts the checkout read-only and the host backup directory at /backups. Backup files may be root-owned.
+
+With exactly one RP2040 in ROM mode:
+
+    ./firmware/picotool.sh info -a
+    ./firmware/picotool.sh save -a /backups/matrix-port-3.2-stock.uf2
+    ./firmware/picotool.sh verify /backups/matrix-port-3.2-stock.uf2
+
+Do not load or erase flash during backup. Confirm physical flash capacity and preserve the backup before proceeding. Container USB access and the new picotool build remain hardware-unverified.
