@@ -168,3 +168,12 @@ cycle. The default showcase opens with Melstars.
     mel-matrix --switch melstars --fps 120 --benchmark 10
 
 Performance on RP2040 remains unmeasured.
+
+## Expanded showcase
+
+The default includes every artistic native scene, excluding stress.
+New: hypercube (4D double projection), event-horizon (masked accretion disk),
+dna, moire, radar, fireworks, digital-clockwork, plasma. Rotating checkerboard
+is now near the beginning. All effects remain functions of elapsed time.
+The build prints raw binary flash occupancy against the verified 1 MiB
+capacity (not the UF2 container size). No new image or video assets required.

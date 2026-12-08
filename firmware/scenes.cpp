@@ -229,6 +229,136 @@ Frame melstars(uint64_t elapsed){
  composite(f,heads,Blend::add,210);
  return f;
 }
+// A 4D cube, rotated in two independent planes, then projected twice.
+Frame hypercube(float t){
+ Frame f,edges;
+ struct Point {float x,y,z,w;};
+ std::array<Point,16> v{};
+ const float a=t*.025f,b=t*.033f,c=t*.017f;
+ const float ca=std::cos(a),sa=wave(a),cb=std::cos(b),sb=wave(b),cc=std::cos(c),sc=wave(c);
+ for(unsigned i=0;i<16;++i){
+  const float x=i&1?1.f:-1.f,y=i&2?1.f:-1.f,z=i&4?1.f:-1.f,w=i&8?1.f:-1.f;
+  const float xx=x*ca-w*sa,ww=x*sa+w*ca,yy=y*cb-z*sb,zz=y*sb+z*cb;
+  const float d=1.f/(3.f-ww),u=xx*d,q=yy*d,p=zz*d;
+  const float rx=u*cc-p*sc,rz=u*sc+p*cc,k=1.f/(2.f-rz);
+  v[i]={8.5f+rx*k*24.f,16.5f+q*k*39.f,rz,ww};
+ }
+ for(unsigned i=0;i<16;++i){
+  for(unsigned bit=0;bit<4;++bit){
+   if(i&(1u<<bit))continue;
+   const auto& p=v[i];const auto& q=v[i|(1u<<bit)];
+   const float level=100.f+(p.z+q.z)*65.f;
+   for(unsigned j=0;j<=16;++j){const float u=static_cast<float>(j)/16.f;soft_dot(edges,p.x+(q.x-p.x)*u,p.y+(q.y-p.y)*u,level);}
+  }
+  soft_dot(f,v[i].x,v[i].y,200.f);
+ }
+ composite(f,edges,Blend::add);return f;
+}
+// An orbiting accretion disk and an opaque moving gravitational silhouette.
+Frame horizon(float t){
+ Frame disk,shadow,black;
+ const float cx=8.5f+1.1f*wave(t*.027f),cy=16.5f;
+ for(unsigned i=0;i<72;++i){
+  const float p=static_cast<float>(i),a=p*tau/72.f+t*.045f;
+  const float radius=5.3f+1.9f*wave(p*.77f+t*.02f);
+  const float x=cx+radius*std::cos(a),y=cy+radius*wave(a)*.55f+1.2f*wave(a*2.f);
+  soft_dot(disk,x,y,140.f+100.f*wave(a));
+  soft_dot(disk,x,y+1.f,60.f);
+ }
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  const float dx=static_cast<float>(x)-cx,dy=static_cast<float>(y)-cy,r=std::sqrt(dx*dx+dy*dy);
+  shadow.dot(x,y,gray((4.3f-r)*255.f));
+ }
+ composite(disk,black,Blend::over,255,&shadow);
+ for(unsigned i=0;i<48;++i){const float a=static_cast<float>(i)*tau/48.f;soft_dot(disk,cx+4.3f*std::cos(a),cy+4.3f*wave(a),100.f+80.f*wave(a-t*.05f));}
+ return disk;
+}
+Frame dna(float t){
+ Frame f,front;
+ for(int y=0;y<height;++y){
+  const float yf=static_cast<float>(y),a=yf*.36f-t*.08f,s=wave(a),z=std::cos(a);
+  const float x1=8.5f+6.f*s,x2=8.5f-6.f*s;
+  if(y%3==0)for(unsigned j=0;j<=12;++j){const float q=static_cast<float>(j)/12.f;soft_dot(f,x1+(x2-x1)*q,yf,65.f);}
+  soft_dot(f,z>0?x2:x1,yf,95.f);
+  soft_dot(front,z>0?x1:x2,yf,240.f);
+ }
+ composite(f,front,Blend::add);return f;
+}
+Frame moire(float t){
+ Frame f;
+ const float a=t*.018f,c=std::cos(a),s=wave(a);
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  const float dx=static_cast<float>(x)-8.5f,dy=static_cast<float>(y)-16.5f;
+  const float p=wave((dx*c+dy*s)*1.7f),q=wave((dx*c-dy*s)*1.85f+t*.045f);
+  f.dot(x,y,gray(255.f*std::abs(p*q)));
+ }
+ return f;
+}
+Frame radar(float t){
+ Frame f,targets;
+ const float a=t*.065f,c=std::cos(a),s=wave(a);
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  const float dx=static_cast<float>(x)-8.5f,dy=static_cast<float>(y)-16.5f,r=std::sqrt(dx*dx+dy*dy);
+  if(r>8.4f)continue;
+  const float cross=dx*s-dy*c,dot=dx*c+dy*s;
+  if(std::abs(r-4.f)<.45f||std::abs(r-8.f)<.45f)f.dot(x,y,35);
+  if(dot>=0.f&&cross>=-.5f&&cross<4.f)f.dot(x,y,gray(210.f*(1.f-std::max(0.f,cross)/4.f)));
+ }
+ for(unsigned i=0;i<5;++i){
+  const float b=static_cast<float>(i)*2.399f+t*.009f,rad=2.f+static_cast<float>(i);
+  const float delta=std::fmod(a-b+tau*1000.f,tau);
+  soft_dot(targets,8.5f+rad*std::cos(b),16.5f+rad*wave(b),225.f*std::max(0.f,1.f-delta/2.5f));
+ }
+ composite(f,targets,Blend::add);return f;
+}
+Frame fireworks(uint64_t elapsed){
+ Frame f;
+ for(unsigned i=0;i<3;++i){
+  const uint64_t phase=elapsed+static_cast<uint64_t>(i)*1300000;
+  const auto cycle=phase/3900000;const float age=static_cast<float>(phase%3900000)/1000000.f;
+  uint32_t seed=static_cast<uint32_t>(cycle)*0x85ebca6bu+(i+1)*0x9e3779b9u;if(!seed)seed=1;
+  const float cx=3.f+static_cast<float>(random_step(seed)%120)/10.f,cy=6.f+static_cast<float>(random_step(seed)%120)/10.f;
+  if(age<.85f){const float y=33.f+(cy-33.f)*age/.85f;soft_dot(f,cx,y,255.f);soft_dot(f,cx,y+2.f,80.f);continue;}
+  const float e=age-.85f;if(e>2.6f)continue;
+  Frame burst;
+  for(unsigned j=0;j<18;++j){
+   const float a=static_cast<float>(random_step(seed)%4096)*tau/4096.f,speed=2.f+static_cast<float>(random_step(seed)%55)/10.f;
+   const float vx=std::cos(a)*speed,vy=wave(a)*speed;
+   for(unsigned k=0;k<4;++k){
+    const float q=std::max(0.f,e-static_cast<float>(k)*.065f);
+    soft_dot(burst,cx+vx*q,cy+vy*q+2.3f*q*q,240.f*(1.f-e/2.6f)*(1.f-static_cast<float>(k)*.22f));
+   }
+  }
+  composite(f,burst,Blend::add);
+ }
+ return f;
+}
+Frame clockwork(float t){
+ Frame f;
+ for(int y=0;y<height;y+=6){
+  const float phase=t*.095f+static_cast<float>(y)*.12f;
+  for(int x=0;x<width;++x){
+   const float q=static_cast<float>(x)*.8f+(y/6%2?phase:-phase);
+   const float pulse=wave(q);
+   f.rect(x,y,1,4,gray(25.f+215.f*std::max(0.f,pulse)),true);
+  }
+  const int pos=static_cast<int>(std::round(8.5f+8.f*wave(phase)));
+  f.dot(pos,y+4,255);
+ }
+ return f;
+}
+Frame plasma(float t){
+ Frame f;
+ // Separable waves avoid hundreds of repeated transcendental evaluations.
+ std::array<float,width> xs{};std::array<float,height> ys{};
+ for(int x=0;x<width;++x)xs[static_cast<unsigned>(x)]=wave(static_cast<float>(x)*.52f+t*.07f);
+ for(int y=0;y<height;++y)ys[static_cast<unsigned>(y)]=wave(static_cast<float>(y)*.31f-t*.09f);
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  const float v=xs[static_cast<unsigned>(x)]+ys[static_cast<unsigned>(y)]+wave(static_cast<float>(x+y)*.23f+t*.035f);
+  f.dot(x,y,gray(127.5f+42.5f*v));
+ }
+ return f;
+}
 }
 Frame render_effect(Scene scene,uint64_t elapsed_us){
  // Bounded phase avoids losing fractional precision on long-running devices.
@@ -251,6 +381,14 @@ Frame render_effect(Scene scene,uint64_t elapsed_us){
   case Scene::orbital_trails:return orbits(t);
   case Scene::star_tunnel:return tunnel(t);
   case Scene::melstars:return melstars(elapsed_us);
+  case Scene::hypercube:return hypercube(t);
+  case Scene::event_horizon:return horizon(t);
+  case Scene::dna:return dna(t);
+  case Scene::moire:return moire(t);
+  case Scene::radar:return radar(t);
+  case Scene::fireworks:return fireworks(elapsed_us);
+  case Scene::digital_clockwork:return clockwork(t);
+  case Scene::plasma:return plasma(t);
   default:return {};
  }
 }

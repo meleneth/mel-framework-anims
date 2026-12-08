@@ -16,5 +16,13 @@ if [[ "$mode" == all || "$mode" == pico ]]; then
   cmake --build build/docker-pico
   test -s build/docker-pico/mel_matrix.uf2
   arm-none-eabi-size build/docker-pico/mel_matrix.elf
+  python3 - <<'PY'
+from pathlib import Path
+capacity = 1024 * 1024
+used = Path("build/docker-pico/mel_matrix.bin").stat().st_size
+if used > capacity:
+    raise SystemExit("Firmware exceeds verified 1 MiB flash capacity")
+print(f"Flash image: {used:,} / {capacity:,} bytes ({used/capacity:.2%}); {capacity-used:,} bytes remaining")
+PY
   printf 'UF2: build/docker-pico/mel_matrix.uf2\n'
 fi

@@ -6,6 +6,24 @@
     "blend_seconds": 2
   },
   {
+    "scene": "rotating-checkerboard",
+    "seconds": 10,
+    "transition": "slide",
+    "blend_seconds": 1.2
+  },
+  {
+    "scene": "hypercube",
+    "seconds": 16,
+    "transition": "iris",
+    "blend_seconds": 2
+  },
+  {
+    "scene": "dna",
+    "seconds": 12,
+    "transition": "shutters",
+    "blend_seconds": 1.5
+  },
+  {
     "scene": "panels",
     "seconds": 10,
     "transition": "shutters",
@@ -22,6 +40,18 @@
     "seconds": 12,
     "transition": "ripple",
     "blend_seconds": 2
+  },
+  {
+    "scene": "event-horizon",
+    "seconds": 14,
+    "transition": "iris",
+    "blend_seconds": 2
+  },
+  {
+    "scene": "fireworks",
+    "seconds": 14,
+    "transition": "dissolve",
+    "blend_seconds": 1.5
   },
   {
     "scene": "meshed-gears",
@@ -75,6 +105,48 @@
     "scene": "squares",
     "seconds": 10,
     "transition": "slide",
+    "blend_seconds": 1
+  },
+  {
+    "scene": "moire",
+    "seconds": 10,
+    "transition": "wipe",
+    "blend_seconds": 1
+  },
+  {
+    "scene": "plasma",
+    "seconds": 12,
+    "transition": "crossfade",
+    "blend_seconds": 2
+  },
+  {
+    "scene": "radar",
+    "seconds": 12,
+    "transition": "ripple",
+    "blend_seconds": 1.5
+  },
+  {
+    "scene": "digital-clockwork",
+    "seconds": 10,
+    "transition": "shutters",
+    "blend_seconds": 1.5
+  },
+  {
+    "scene": "barber-pole",
+    "seconds": 8,
+    "transition": "slide",
+    "blend_seconds": 1
+  },
+  {
+    "scene": "electric-storm",
+    "seconds": 8,
+    "transition": "dissolve",
+    "blend_seconds": 1
+  },
+  {
+    "scene": "lightning-strike",
+    "seconds": 8,
+    "transition": "crossfade",
     "blend_seconds": 1
   }
 ]
