@@ -24,7 +24,10 @@ def compatible_ports() -> list[str]:
         tty = Path("/sys/class/tty") / Path(device).name / "device"
         try:
             usb = tty.resolve().parent
-            ids = ((usb / "idVendor").read_text().strip().lower(), (usb / "idProduct").read_text().strip().lower())
+            ids = (
+                (usb / "idVendor").read_text().strip().lower(),
+                (usb / "idProduct").read_text().strip().lower(),
+            )
             if ids == ("32ac", "0020"):
                 ports.append((str(usb), device))
         except (FileNotFoundError, OSError):
@@ -37,10 +40,30 @@ class Matrix:
         self.path = path
         self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY)
         attrs = termios.tcgetattr(self.fd)
-        attrs[0] &= ~(termios.IGNBRK | termios.BRKINT | termios.PARMRK | termios.ISTRIP | termios.INLCR | termios.IGNCR | termios.ICRNL | termios.IXON)
+        attrs[0] &= ~(
+            termios.IGNBRK
+            | termios.BRKINT
+            | termios.PARMRK
+            | termios.ISTRIP
+            | termios.INLCR
+            | termios.IGNCR
+            | termios.ICRNL
+            | termios.IXON
+        )
         attrs[1] &= ~termios.OPOST
-        attrs[2] = (attrs[2] & ~(termios.CSIZE | termios.PARENB)) | termios.CS8 | termios.CLOCAL | termios.CREAD
-        attrs[3] &= ~(termios.ECHO | termios.ECHONL | termios.ICANON | termios.ISIG | termios.IEXTEN)
+        attrs[2] = (
+            (attrs[2] & ~(termios.CSIZE | termios.PARENB))
+            | termios.CS8
+            | termios.CLOCAL
+            | termios.CREAD
+        )
+        attrs[3] &= ~(
+            termios.ECHO
+            | termios.ECHONL
+            | termios.ICANON
+            | termios.ISIG
+            | termios.IEXTEN
+        )
         attrs[4] = attrs[5] = termios.B115200
         termios.tcsetattr(self.fd, termios.TCSANOW, attrs)
         self.command(BRIGHTNESS, brightness)
@@ -55,7 +78,9 @@ class Matrix:
         self.write_all(MAGIC + bytes((command, *values)))
 
     def display(self, pixels: list[list[int]]) -> None:
-        if len(pixels) != PANEL_HEIGHT or any(len(row) != PANEL_WIDTH for row in pixels):
+        if len(pixels) != PANEL_HEIGHT or any(
+            len(row) != PANEL_WIDTH for row in pixels
+        ):
             raise ValueError(f"panel frame must be {PANEL_WIDTH}x{PANEL_HEIGHT}")
         for x in range(PANEL_WIDTH):
             values = bytes(max(0, min(255, pixels[y][x])) for y in range(PANEL_HEIGHT))
@@ -70,7 +95,9 @@ class Matrix:
 
 
 class Display:
-    def __init__(self, ports: list[str], brightness: int = 72, reverse_panels: bool = False):
+    def __init__(
+        self, ports: list[str], brightness: int = 72, reverse_panels: bool = False
+    ):
         if len(ports) != 2:
             raise ValueError(f"expected 2 matrix modules, found {len(ports)}: {ports}")
         self.matrices = [Matrix(port, brightness) for port in ports]
