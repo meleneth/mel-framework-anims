@@ -24,7 +24,7 @@ std::optional<Packet> Decoder::push(uint8_t byte){
  }
  return {};
 }
-void Controller::advance(uint64_t now){if(pending_&&now>=pending_->at){engine.select(pending_->id,pending_->at);pending_.reset();}}
+void Controller::advance(uint64_t now){if(pending_&&now>=pending_->at){engine.select(pending_->id,pending_->at,pending_->type,pending_->duration);pending_.reset();}}
 Packet Controller::handle(const Packet& p,uint64_t now){
  Packet r;r.op=static_cast<uint8_t>(p.op|0x80u);r.seq=p.seq;r.size=1;
  auto fail=[&](Error e){r.data[0]=static_cast<uint8_t>(e);return r;};
@@ -36,7 +36,7 @@ Packet Controller::handle(const Packet& p,uint64_t now){
  if(p.data[0]>=names.size())return fail(Error::bad_value);
  const auto at=u64(p.data.data()+1);
  if(at!=0&&at<now)return fail(Error::late);
- pending_=Pending{p.data[0],at==0?now:at};advance(now);break;}
+ advance(now);pending_=Pending{p.data[0],at==0?now:at};advance(now);break;}
  case Op::status:if(p.size!=0)return fail(Error::bad_length);advance(now);r.data[1]=static_cast<uint8_t>(engine.scene);r.data[2]=static_cast<uint8_t>(side);put16(r.data.data()+3,static_cast<uint16_t>(fps));put64(r.data.data()+5,engine.start);r.data[13]=pending_?1:0;r.size=14;break;
  case Op::viewport:if(p.size!=1)return fail(Error::bad_length);if(p.data[0]>1)return fail(Error::bad_value);side=p.data[0];break;
  case Op::rate:{if(p.size!=2)return fail(Error::bad_length);const auto hz=u16(p.data.data());if(hz<1||hz>240)return fail(Error::bad_value);fps=hz;break;}
@@ -55,6 +55,16 @@ Packet Controller::handle(const Packet& p,uint64_t now){
   if(p.size!=1)return fail(Error::bad_length);
   if(p.data[0]>1)return fail(Error::bad_value);
   armed=p.data[0]!=0;break;
+ case Op::transition:{
+  if(p.size!=18)return fail(Error::bad_length);
+  const auto at=u64(p.data.data()+1),duration=u64(p.data.data()+10);
+  if(p.data[0]>=names.size()||p.data[9]<1||p.data[9]>4||!duration||duration>10000000)return fail(Error::bad_value);
+  if(at&&at<now)return fail(Error::late);
+  advance(now);
+  pending_=Pending{p.data[0],at?at:now,static_cast<Transition>(p.data[9]),duration};advance(now);break;}
+ case Op::capabilities:
+  if(p.size)return fail(Error::bad_length);
+  r.data[1]=1;r.size=2;break;
  default:return fail(Error::unknown_op);
  }
  return r;

@@ -25,4 +25,7 @@ int main(){
  CHECK(c.handle(arm,0).data[0]!=0&&!c.armed);
  arm.data[0]=1;CHECK(c.handle(arm,0).data[0]==0&&c.armed);
  arm.data[0]=0;CHECK(c.handle(arm,0).data[0]==0&&!c.armed);
+ mel::Packet tr;tr.op=11;tr.size=18;tr.data[0]=2;tr.data[1]=200;tr.data[9]=1;tr.data[10]=100;
+ CHECK(c.handle(tr,100).data[0]==0);c.advance(199);CHECK(c.engine.scene==mel::Scene::panels);c.advance(250);CHECK(c.engine.scene==mel::Scene::aurora&&c.engine.start==200&&c.engine.transitioning(250));CHECK(!c.engine.transitioning(300));
+ tr.data[9]=99;CHECK(c.handle(tr,100).data[0]!=0);
 }

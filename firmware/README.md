@@ -100,3 +100,21 @@ New scenes: aurora, lava-lamp, matrix-rain, rotating-checkerboard, floating-sphe
     ./firmware/flash-both.py --fps 120 --scene storm-curtain
     mel-matrix --switch stress --fps 120 --benchmark 10
     mel-matrix --switch aurora
+
+## Live transitions and additional scenes
+
+Native adaptations: squares, burning-fuse, lightning-strike, meshed-gears.
+Opcode 11 schedules a live transition: scene u8, start LE64, type u8
+(1 crossfade, 2 wipe, 3 slide, 4 dissolve), duration LE64 microseconds
+(1..10000000). Opcode 12 returns capability byte 1. Existing immediate
+selection remains unchanged. Both outgoing and incoming scenes advance
+on their own elapsed clocks; interrupting a transition captures its exact
+logical boundary frame, bounding memory and computation. The CLI checks
+capabilities on all devices before scheduling. Clocks are still estimated
+independently; no atomic multi-device transaction or drift correction.
+
+    mel-matrix --switch meshed-gears --transition slide --duration 1.5
+    mel-matrix --switch aurora --transition crossfade --duration 2
+
+For benchmarks, the CLI waits until the scheduled transition completes.
+Native adaptations are not exact Python frame reproductions.

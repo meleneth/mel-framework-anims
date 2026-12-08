@@ -159,14 +159,27 @@ def discover():
     return sorted(str(p) for p in Path("/dev/serial/by-id").glob("*Mel_Matrix*"))
 
 
-def switch(devices, scene, lead_us=500_000):
+TRANSITIONS = ("cut", "crossfade", "wipe", "slide", "dissolve")
+
+
+def switch(devices, scene, lead_us=500_000, transition="cut", duration_us=1_000_000):
+    if transition not in TRANSITIONS or not 1 <= duration_us <= 10_000_000:
+        raise ValueError("invalid transition or duration")
+    if transition != "cut":
+        for d in devices:
+            if d.request(12) != b"\x01":
+                raise RuntimeError(f"{d.path}: transition support unavailable")
     ids = [d.scenes().index(scene) for d in devices]
     clocks = [d.clock() for d in devices]
     target = now_us() + lead_us
     accepted = []
     try:
         for d, ident, (_, offset) in zip(devices, ids, clocks):
-            d.request(2, struct.pack("<BQ", ident, target + offset))
+            if transition == "cut":
+                d.request(2, struct.pack("<BQ", ident, target + offset))
+            else:
+                d.request(11, struct.pack("<BQBQ", ident, target + offset,
+                                         TRANSITIONS.index(transition), duration_us))
             accepted.append(d.path)
     except Exception as exc:
         raise RuntimeError(f"Scene switch may be partial; accepted: {accepted}; reissue to resynchronize") from exc
@@ -180,6 +193,8 @@ def main():
     parser.add_argument("--assign-pair", action="store_true", help="Assign explicit device order left then right")
     parser.add_argument("--fps", type=int, choices=range(1, 241), metavar="1..240")
     parser.add_argument("--switch", metavar="SCENE")
+    parser.add_argument("--transition", choices=TRANSITIONS, default="cut")
+    parser.add_argument("--duration", type=float, default=1.0, help="Transition seconds (0.001–10)")
     parser.add_argument("--list-scenes", action="store_true")
     parser.add_argument("--stats", action="store_true", help="Read lifetime device counters")
     parser.add_argument("--benchmark", type=float, metavar="SECONDS", help="Measure interval performance")
@@ -188,6 +203,8 @@ def main():
     recovery.add_argument("--arm", action="store_true", help="Enable display output until reboot")
     recovery.add_argument("--disarm", action="store_true", help="Disable display output")
     args = parser.parse_args()
+    if not 0.001 <= args.duration <= 10 or (args.transition != "cut" and not args.switch):
+        parser.error("transition requires --switch and duration between 0.001 and 10 seconds")
     if args.bootloader and (not args.device or len(args.device) != 1 or args.side is not None or args.assign_pair or args.fps is not None or args.switch or args.list_scenes or args.stats or args.benchmark is not None):
         parser.error("--bootloader requires exactly one explicit --device and no other operations")
     if args.benchmark is not None and not 0.1 <= args.benchmark <= 3600:
@@ -220,11 +237,11 @@ def main():
             if args.list_scenes:
                 print(d.path, ", ".join(d.scenes()))
         if args.switch:
-            for d, (rtt, offset) in zip(devices, switch(devices, args.switch)):
+            for d, (rtt, offset) in zip(devices, switch(devices, args.switch, transition=args.transition, duration_us=round(args.duration * 1_000_000))):
                 print(f"{d.path}: clock RTT={rtt} us offset={offset} us")
         if args.benchmark is not None:
             if args.switch:
-                time.sleep(0.6)
+                time.sleep(0.6 + (args.duration if args.transition != "cut" else 0))
             before = [d.stats() for d in devices]
             time.sleep(args.benchmark)
             for d, first in zip(devices, before):

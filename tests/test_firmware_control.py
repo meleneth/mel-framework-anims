@@ -51,3 +51,16 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(result["i2c_busy_pct"], 5)
         with self.assertRaises(RuntimeError):
             summarize_stats(after, before)
+
+    def test_transition_wire(self):
+        class Device:
+            path = "fake"
+            def scenes(self): return ["panels"]
+            def clock(self): return 100, 200
+            def request(self, op, payload=b""):
+                if op == 12: return bytes((1,))
+                self.sent = op, struct.unpack("<BQBQ", payload)
+        d = Device()
+        with patch("mel_framework_anims.firmware_control.now_us", return_value=1000):
+            switch([d], "panels", transition="wipe", duration_us=2000000)
+        self.assertEqual(d.sent, (11, (0, 501200, 2, 2000000)))

@@ -1,5 +1,6 @@
 #include "engine.hpp"
 #include "scenes.hpp"
+#include "compositor.hpp"
 namespace mel {
 Frame render(Scene scene,uint64_t elapsed_us){
  Frame f;
@@ -14,5 +15,40 @@ Frame render(Scene scene,uint64_t elapsed_us){
  }
  else return render_effect(scene,elapsed_us);
  return f;
+}
+Frame transition(Frame const& a,Frame const& b,Transition type,uint64_t elapsed,uint64_t duration){
+ if(!duration||elapsed>=duration||type==Transition::cut)return b;
+ if(!elapsed)return a;
+ Frame f;
+ const unsigned alpha=static_cast<unsigned>(elapsed*255/duration);
+ if(type==Transition::crossfade){f=a;composite(f,b,Blend::over,static_cast<uint8_t>(alpha));return f;}
+ const unsigned shift=static_cast<unsigned>((elapsed*width+duration/2)/duration);
+ constexpr unsigned bayer[4][4]={{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
+ for(unsigned y=0;y<height;++y)for(unsigned x=0;x<width;++x){
+  const unsigned i=y*width+x;
+  if(type==Transition::wipe)f.pixels[i]=x<shift?b.pixels[i]:a.pixels[i];
+  else if(type==Transition::slide)f.pixels[i]=x+shift<width?a.pixels[i+shift]:b.pixels[i+shift-width];
+  else f.pixels[i]=bayer[y%4][x%4]*duration<16*elapsed?b.pixels[i]:a.pixels[i];
+ }
+ return f;
+}
+bool Engine::select(uint8_t id,uint64_t at,Transition type,uint64_t duration){
+ if(id>=names.size()||duration>10000000||static_cast<unsigned>(type)>4)return false;
+ if(type==Transition::cut||!duration)outgoing.reset();
+ else {
+  Outgoing next{scene,start,type,duration,{}};
+  // Interrupting an active blend freezes the exact composited frame at the
+  // logical boundary; no recursive transition graph or unbounded storage.
+  if(transitioning(at))next.frozen=frame(at);
+  outgoing=next;
+ }
+ scene=static_cast<Scene>(id);start=at;return true;
+}
+Frame Engine::frame(uint64_t now) const {
+ const auto elapsed=now>=start?now-start:0;
+ auto incoming=render(scene,elapsed);
+ if(!transitioning(now))return incoming;
+ auto old=outgoing->frozen?*outgoing->frozen:render(outgoing->scene,now>=outgoing->start?now-outgoing->start:0);
+ return transition(old,incoming,outgoing->type,elapsed,outgoing->duration);
 }
 }

@@ -81,6 +81,53 @@ Frame storm(uint64_t tick){
  composite(f,bolt,Blend::add);
  return f;
 }
+Frame squares(float t){
+ Frame f;const float phase=std::fmod(t,48.f);const int offset=static_cast<int>(std::round((1.f-std::cos(tau*.5f*phase/47.f))*1.5f));
+ for(int y=0;y<height;y+=5)for(int col=-4;col<width+4;col+=4){
+  const float s=wave(tau*.5f*(phase+static_cast<float>(col*3+y*2))/48.f);
+  f.rect(col+(y/5%2?-offset:offset),y,3,3,gray(70.f+185.f*s*s),false);
+ }
+ return f;
+}
+Frame fuse(uint64_t tick){
+ Frame f,sparks;
+ const int tip=static_cast<int>(tick%52);
+ auto x_at=[](int y){return static_cast<int>(std::round(8.5f+6.3f*wave(static_cast<float>(y)/4.2f)));};
+ if(tip<30){
+  for(int y=2+tip;y<31;++y)line(f,x_at(y),y,x_at(y+1),y+1,static_cast<uint8_t>(42+(y%3)*12));
+  const int y=2+tip,x=x_at(y);f.dot(x,y,255);
+  for(unsigned i=0;i<7;++i){const float a=static_cast<float>(tick%10000)*1.71f+static_cast<float>(i)*2.39f;const int d=1+static_cast<int>((tick+i*3)%5);const float df=static_cast<float>(d);sparks.dot(x+static_cast<int>(std::round(std::cos(a)*df)),y+static_cast<int>(std::round(wave(a)*df)),static_cast<uint8_t>(230-d*35));}
+  composite(f,sparks,Blend::add);
+ }else for(int i=0;i<(52-tip)/3;++i)f.rect(8-i,16-i,i*2+1,i*2+1,static_cast<uint8_t>(std::max(20,210-i*35)),false);
+ return f;
+}
+uint32_t random_step(uint32_t& s){s^=s<<13;s^=s>>17;s^=s<<5;return s;}
+Frame lightning(uint64_t tick){
+ Frame f,glow;
+ const unsigned step=static_cast<unsigned>(tick%32);
+ if(step>=20)return f;
+ if(step==10){f.pixels.fill(92);return f;}
+ uint32_t rng=static_cast<uint32_t>((tick/32)%4294967295ULL)^0xb017u;if(!rng)rng=1;
+ int x=5+static_cast<int>(random_step(rng)%9),y=-1;
+ const uint8_t level=step<9?static_cast<uint8_t>(105+step*9):static_cast<uint8_t>(step==9||step==11?255:std::max(12,190-static_cast<int>(step-12)*27));
+ for(unsigned i=0;i<9&&y<height;++i){
+  const int nx=std::clamp(x+static_cast<int>(random_step(rng)%5)-2,2,15),ny=std::min(height,y+4);
+  const int direction=random_step(rng)%2?1:-1;
+  if(step>=9||i<=step){line(f,x,y,nx,ny,level);if(step>=9){line(glow,x-1,y,nx-1,ny,static_cast<uint8_t>(level/4));line(glow,x+1,y,nx+1,ny,static_cast<uint8_t>(level/4));if(i%3==1)line(f,nx,ny,nx+direction*5,ny+6,static_cast<uint8_t>(level/2));}}
+  x=nx;y=ny;
+ }
+ composite(f,glow,Blend::add);return f;
+}
+void gear(Frame& f,int cx,int cy,int radius,int teeth,float angle,uint8_t level){
+ const float r=static_cast<float>(radius);
+ for(int y=-radius;y<=radius;++y)for(int x=-radius;x<=radius;++x){
+  const float xf=static_cast<float>(x),yf=static_cast<float>(y),d=std::sqrt(xf*xf+yf*yf);
+  if(std::abs(d-(r-1.f))<.55f||std::abs(d-2.f)<.55f)f.dot(cx+x,cy+y,level);
+ }
+ for(int i=0;i<teeth;++i){const float a=angle+tau*static_cast<float>(i)/static_cast<float>(teeth),c=std::cos(a),s=wave(a),outer=r+static_cast<float>(i%2==0);line(f,cx+static_cast<int>(std::round(c*(r-1.f))),cy+static_cast<int>(std::round(s*(r-1.f))),cx+static_cast<int>(std::round(c*outer)),cy+static_cast<int>(std::round(s*outer)),255);}
+ for(int i=0;i<4;++i){const float a=angle+tau*static_cast<float>(i)/4.f;line(f,cx,cy,cx+static_cast<int>(std::round(std::cos(a)*(r-2.f))),cy+static_cast<int>(std::round(wave(a)*(r-2.f))),static_cast<uint8_t>(level/2));}
+}
+Frame gears(float t){Frame f;const float a=t*tau/40.f;gear(f,5,7,6,12,a,190);gear(f,12,17,7,14,-a*12.f/14.f+tau/28.f,230);gear(f,4,29,5,10,a*12.f/10.f,175);return f;}
 }
 Frame render_effect(Scene scene,uint64_t elapsed_us){
  // Bounded phase avoids losing fractional precision on long-running devices.
@@ -95,6 +142,10 @@ Frame render_effect(Scene scene,uint64_t elapsed_us){
   case Scene::electric_storm:return storm(tick);
   case Scene::storm_curtain:{auto f=aurora(t);composite(f,storm(tick),Blend::add,180);return f;}
   case Scene::stress:{Frame f;const unsigned phase=static_cast<unsigned>((elapsed_us/1000)%256);for(unsigned i=0;i<f.pixels.size();++i)f.pixels[i]=static_cast<uint8_t>((i*73+phase*17)%256);return f;}
+  case Scene::squares:return squares(static_cast<float>(elapsed_us%4000000)*.000012f);
+  case Scene::burning_fuse:return fuse(tick);
+  case Scene::lightning_strike:return lightning(tick);
+  case Scene::meshed_gears:return gears(static_cast<float>(elapsed_us%140000000)*.000012f);
   default:return {};
  }
 }
