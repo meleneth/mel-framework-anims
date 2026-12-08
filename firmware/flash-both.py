@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -39,6 +40,26 @@ def identity(node):
 
 
 def usb_node(path):
+    if not Path(path).exists():
+        # CDC disappears in BOOTSEL; resolve the same physical USB port
+        # using its PCI controller and USB hub chain, not a transient bus ID.
+        match = re.fullmatch(r"pci-([0-9a-fA-F:.]+)-usb(?:v2)?-0:([0-9.]+):[0-9.]+",
+                             Path(path).name)
+        if not match:
+            raise RuntimeError(f"Cannot resolve missing serial path {path}")
+        pci, chain = match.groups()
+        candidates = []
+        for node in USB.iterdir():
+            if not re.fullmatch(r"[0-9]+-" + re.escape(chain), node.name):
+                continue
+            root = node.resolve().parent
+            while root != root.parent and not re.fullmatch(r"usb[0-9]+", root.name):
+                root = root.parent
+            if root.parent.name == pci and identity(node)[:2] == ROM:
+                candidates.append(node)
+        if len(candidates) != 1:
+            raise RuntimeError(f"Expected one BOOTSEL device at {path}, found {candidates}")
+        return candidates[0]
     tty = Path(path).resolve(strict=True).name
     device = (Path("/sys/class/tty") / tty / "device").resolve(strict=True)
     for parent in (device, *device.parents):
@@ -82,13 +103,16 @@ def backup_stock(node, port):
         pico("verify", f"/backups/{final.name}")
         return
     temp = final.with_name(final.stem + ".partial.uf2")
-    if temp.exists():
-        raise RuntimeError(f"Inspect existing partial backup {temp} before retrying")
-    pico("save", "-a", f"/backups/{temp.name}")
+    if temp.is_symlink() or final.is_symlink():
+        raise RuntimeError("Refusing symlink backup")
+    if not temp.exists():
+        pico("save", "-a", f"/backups/{temp.name}")
+    # Resume an interrupted backup only after verifying it against this device.
     pico("verify", f"/backups/{temp.name}")
     if temp.stat().st_size != 2097152:
         raise RuntimeError(f"Unexpected full-flash UF2 size: {temp.stat().st_size}")
     # Hard-link publication refuses to overwrite an existing factory image.
+    run("sudo", "chown", "--no-dereference", f"{os.getuid()}:{os.getgid()}", str(temp))
     os.link(temp, final)
     temp.unlink()
     digest = hashlib.sha256(final.read_bytes()).hexdigest()
@@ -109,29 +133,41 @@ def main():
         parser.error("Run as your normal Docker user, not sudo")
     paths = (args.left, args.right)
     nodes = [usb_node(p) for p in paths]
-    if nodes[0] == nodes[1] or rom_nodes():
-        raise RuntimeError("Need two distinct running modules and no RP2040 already in BOOTSEL")
+    existing_rom = rom_nodes()
+    if nodes[0] == nodes[1] or len(existing_rom) > 1 or not existing_rom <= {n.name for n in nodes}:
+        raise RuntimeError("Need two distinct target modules and at most one target in BOOTSEL")
     for path, node in zip(paths, nodes):
         ident = identity(node)
-        if ident[:2] != STOCK and not (ident[0] == "2e8a" and ident[2] == "Mel Matrix"):
+        if ident[:2] not in (STOCK, ROM) and not (ident[0] == "2e8a" and ident[2] == "Mel Matrix"):
             raise RuntimeError(f"Unexpected USB device at {path}: {ident}")
     run("systemctl", "--user", "stop", "framework-matrix.service")
     run(str(ROOT / "firmware/build.sh"))
     BACKUPS.mkdir(parents=True, exist_ok=True)
-    for path, node in zip(paths, nodes):
+    # Complete an interrupted stock backup before resetting another panel.
+    order = sorted(zip(paths, nodes), key=lambda pair: pair[1].name not in existing_rom)
+    for path, node in order:
         ident = identity(node)
+        in_rom = ident[:2] == ROM
         stock = ident[:2] == STOCK
-        if not stock and not (ident[0] == "2e8a" and ident[2] == "Mel Matrix"):
+        if not stock and not in_rom and not (ident[0] == "2e8a" and ident[2] == "Mel Matrix"):
             raise RuntimeError(f"Device changed at {path}")
         port = node.name.split("-", 1)[1]
-        if not stock and not (BACKUPS / f"matrix-port-{port}-stock.uf2").is_file():
+        if in_rom:
+            # A ROM device alone does not tell us which firmware it contains.
+            # Resume only if a previously captured stock backup can be verified.
+            final = BACKUPS / f"matrix-port-{port}-stock.uf2"
+            partial = final.with_name(final.stem + ".partial.uf2")
+            if not final.is_file() and not partial.is_file():
+                raise RuntimeError(f"Cannot infer prior firmware at {port}; no backup to verify")
+            backup_stock(node, port)
+        elif not stock and not (BACKUPS / f"matrix-port-{port}-stock.uf2").is_file():
             raise RuntimeError(f"Missing factory backup for {port}")
-        if rom_nodes():
+        if not in_rom and rom_nodes():
             raise RuntimeError("Unexpected ROM device before reset")
         print(f"Updating {path} ({ident[2]})", flush=True)
         if stock:
             stock_reset(path)
-        else:
+        elif not in_rom:
             control("--device", path, "--bootloader")
         wait_for(lambda: rom_nodes() == {node.name}, f"ROM at {node.name}")
         if stock:
