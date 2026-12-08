@@ -172,6 +172,63 @@ Frame tunnel(float t){
  }
  return f;
 }
+// Reconstruct a bounded flamebuffer from historical emission slices.
+// No mutable framebuffer: both modules can seek directly to the same time.
+Frame melstars(uint64_t elapsed){
+ std::array<uint16_t,width*height> heat{};
+ const float time=static_cast<float>(elapsed%24000000ULL)/1000000.f;
+ constexpr unsigned history=12,points=15;
+ auto deposit=[&](float x,float y,unsigned energy){
+  const int ix=static_cast<int>(std::floor(x)),iy=static_cast<int>(std::floor(y));
+  const float fx=x-static_cast<float>(ix),fy=y-static_cast<float>(iy);
+  for(int dy=0;dy<2;++dy)for(int dx=0;dx<2;++dx){
+   const int px=ix+dx,py=iy+dy;if(px<0||px>=width||py<0||py>=height)continue;
+   const auto amount=static_cast<unsigned>(static_cast<float>(energy)*(dx?fx:1.f-fx)*(dy?fy:1.f-fy)+.5f);
+   auto& cell=heat[static_cast<unsigned>(py*width+px)];
+   cell=static_cast<uint16_t>(std::min(4095u,static_cast<unsigned>(cell)+amount));
+  }
+ };
+ Frame heads;
+ for(unsigned age=0;age<history;++age){
+  // Each slice represents a real emission time, not a rendered frame.
+  const float a=static_cast<float>(age),t=time-a*.038f;
+  if(elapsed<static_cast<uint64_t>(age)*38000)break;
+  const float ax=t*tau/6.f,ay=t*tau/8.f,az=t*tau/4.f;
+  const float sx=wave(ax),cx=std::cos(ax),sy=wave(ay),cy=std::cos(ay),sz=wave(az),cz=std::cos(az);
+  for(unsigned i=0;i<points;++i){
+   const float p=static_cast<float>(i),angle=p*tau/5.f;
+   const float radius=i%5==0?1.0f:.86f;
+   // Three intersecting five-point constellations, on different depth planes.
+   float x=radius*std::cos(angle),y=radius*wave(angle),z=(static_cast<float>(i/5)-1.f)*.65f;
+   const float twist=wave(t*tau/12.f+z*2.f)*.8f;
+   const float tx=x*std::cos(twist)-y*wave(twist);
+   y=x*wave(twist)+y*std::cos(twist);x=tx;
+   const float ry=y*cx-z*sx,rz=y*sx+z*cx;
+   y=ry;z=rz;
+   const float rx=x*cy+z*sy;z=-x*sy+z*cy;x=rx;
+   const float vx=x*cz-y*sz,vy=x*sz+y*cz;
+   const float scale=1.f/(2.7f-z);
+   const float px=8.5f+vx*scale*17.f,py=16.5f+vy*scale*27.f;
+   const float brightness=std::clamp(165.f+z*55.f,60.f,245.f);
+   const unsigned energy=static_cast<unsigned>(brightness*static_cast<float>(history-age)/static_cast<float>(history));
+   // Hot cores rise from an older, cooler and wider plume.
+   deposit(px,py-a*.25f,energy);
+   if(age>0){
+    uint32_t seed=(i+1)*0x9e3779b9u;
+    const float drift=static_cast<float>(random_step(seed)%101)/50.f-1.f;
+    deposit(px+drift*a*.18f,py-a*.48f,energy/3);
+   }else soft_dot(heads,px,py,255.f);
+  }
+ }
+ Frame f;
+ for(unsigned i=0;i<heat.size();++i){
+  const unsigned h=heat[i];
+  // Compress the hot end while retaining dim sparks and overlapping trails.
+  f.pixels[i]=static_cast<uint8_t>(std::min(255u,h*255u/(h+180u)));
+ }
+ composite(f,heads,Blend::add,210);
+ return f;
+}
 }
 Frame render_effect(Scene scene,uint64_t elapsed_us){
  // Bounded phase avoids losing fractional precision on long-running devices.
@@ -193,6 +250,7 @@ Frame render_effect(Scene scene,uint64_t elapsed_us){
   case Scene::interference:return interference(t);
   case Scene::orbital_trails:return orbits(t);
   case Scene::star_tunnel:return tunnel(t);
+  case Scene::melstars:return melstars(elapsed_us);
   default:return {};
  }
 }

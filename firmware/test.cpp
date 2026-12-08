@@ -14,4 +14,9 @@ int main(){mel::Frame f;f.dot(-1,0,255);f.dot(17,33,100);f.dot(17,33,50);CHECK(f
  mel::Engine live;CHECK(live.select(1,1000000,mel::Transition::crossfade,2000000));CHECK(live.frame(1000000).pixels==mel::render(mel::Scene::barber_pole,1000000).pixels);
  const auto interrupted=live.frame(2000000);CHECK(live.select(2,2000000,mel::Transition::wipe,1000000));CHECK(live.frame(2000000).pixels==interrupted.pixels);
  CHECK(live.frame(3000000).pixels==mel::render(mel::Scene::aurora,1000000).pixels);
+ const auto stars=mel::render(mel::Scene::melstars,1000000);
+ CHECK(stars.pixels==mel::render(mel::Scene::melstars,1000000).pixels);
+ CHECK(stars.pixels==mel::render(mel::Scene::melstars,25000000).pixels);
+ CHECK(std::count_if(stars.pixels.begin(),stars.pixels.end(),[](uint8_t v){return v>0;})>20);
+ CHECK(*std::max_element(stars.pixels.begin(),stars.pixels.end())>150);
 }

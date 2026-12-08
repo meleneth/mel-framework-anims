@@ -1,5 +1,11 @@
 [
   {
+    "scene": "melstars",
+    "seconds": 24,
+    "transition": "iris",
+    "blend_seconds": 2
+  },
+  {
     "scene": "panels",
     "seconds": 10,
     "transition": "shutters",

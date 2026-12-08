@@ -154,3 +154,17 @@ vertical reveal), and new interference, orbital-trails, star-tunnel scenes.
 New transition IDs 5–7 are advertised via capability bit 2. Existing IDs
 remain stable. Explicit pair assignment follows the observed left=1/right=0
 convention. New effects and deployment path need hardware benchmarking.
+
+## Melstars
+
+A grayscale adaptation of the original XYZ-twisting star/flamebuffer effect,
+not a source port. Fifteen points in three depth planes rotate and twist in
+3D, perspective-project onto the shared canvas, and emit additive, rising,
+decaying sparks. Twelve bounded historical slices reconstruct the flamebuffer
+from elapsed time, independent of frame cadence, with a 24-second rotation
+cycle. The default showcase opens with Melstars.
+
+    ./firmware/flash-both.py --scene melstars
+    mel-matrix --switch melstars --fps 120 --benchmark 10
+
+Performance on RP2040 remains unmeasured.
