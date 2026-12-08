@@ -1,0 +1,49 @@
+#include "protocol.hpp"
+namespace mel {
+namespace {
+uint16_t u16(const uint8_t* p){return static_cast<uint16_t>(static_cast<unsigned>(p[0])|(static_cast<unsigned>(p[1])<<8));}
+uint64_t u64(const uint8_t* p){uint64_t v=0;for(unsigned i=0;i<8;++i)v|=static_cast<uint64_t>(p[i])<<(8*i);return v;}
+void put16(uint8_t* p,uint16_t v){p[0]=static_cast<uint8_t>(v);p[1]=static_cast<uint8_t>(v>>8);}
+void put64(uint8_t* p,uint64_t v){for(unsigned i=0;i<8;++i)p[i]=static_cast<uint8_t>(v>>(8*i));}
+}
+uint16_t crc16(std::span<const uint8_t> bytes){uint32_t crc=65535;for(auto b:bytes){crc^=static_cast<uint32_t>(b)<<8;for(unsigned i=0;i<8;++i)crc=((crc<<1)^((crc&32768)?0x1021u:0u))&65535u;}return static_cast<uint16_t>(crc);}
+Wire encode(const Packet& p){Wire w;if(p.size>max_payload)return w;w.size=10u+p.size;auto* b=w.bytes.data();b[0]=0x4d;b[1]=0x46;b[2]=1;b[3]=p.op;put16(b+4,p.seq);put16(b+6,p.size);std::copy_n(p.data.begin(),p.size,b+8);put16(b+8+p.size,crc16({b+2,6u+p.size}));return w;}
+void Decoder::discard(unsigned n){std::move(bytes_.begin()+n,bytes_.begin()+used_,bytes_.begin());used_-=n;}
+std::optional<Packet> Decoder::push(uint8_t byte){
+ if(used_==bytes_.size()){discard(1);++errors;}
+ bytes_[used_++]=byte;
+ while(used_>=2){
+ if(bytes_[0]!=0x4d||bytes_[1]!=0x46){discard(1);continue;}
+ if(used_<8)return {};
+ const auto size=u16(bytes_.data()+6);
+ if(bytes_[2]!=1||size>max_payload){discard(1);++errors;continue;}
+ const unsigned total=10u+size;
+ if(used_<total)return {};
+ if(u16(bytes_.data()+8+size)!=crc16({bytes_.data()+2,6u+size})){discard(1);++errors;continue;}
+ Packet p;p.op=bytes_[3];p.seq=u16(bytes_.data()+4);p.size=size;std::copy_n(bytes_.begin()+8,size,p.data.begin());discard(total);return p;
+ }
+ return {};
+}
+void Controller::advance(uint64_t now){if(pending_&&now>=pending_->at){engine.select(pending_->id,pending_->at);pending_.reset();}}
+Packet Controller::handle(const Packet& p,uint64_t now){
+ Packet r;r.op=static_cast<uint8_t>(p.op|0x80u);r.seq=p.seq;r.size=1;
+ auto fail=[&](Error e){r.data[0]=static_cast<uint8_t>(e);return r;};
+ if(p.size>max_payload)return fail(Error::bad_length);
+ switch(static_cast<Op>(p.op)){
+ case Op::hello:if(p.size!=0)return fail(Error::bad_length);r.data[1]=1;r.data[2]=18;r.data[3]=34;r.size=4;break;
+ case Op::select:{
+ if(p.size!=9)return fail(Error::bad_length);
+ if(p.data[0]>=names.size())return fail(Error::bad_value);
+ const auto at=u64(p.data.data()+1);
+ if(at!=0&&at<now)return fail(Error::late);
+ pending_=Pending{p.data[0],at==0?now:at};advance(now);break;}
+ case Op::status:if(p.size!=0)return fail(Error::bad_length);advance(now);r.data[1]=static_cast<uint8_t>(engine.scene);r.data[2]=static_cast<uint8_t>(side);put16(r.data.data()+3,static_cast<uint16_t>(fps));put64(r.data.data()+5,engine.start);r.data[13]=pending_?1:0;r.size=14;break;
+ case Op::viewport:if(p.size!=1)return fail(Error::bad_length);if(p.data[0]>1)return fail(Error::bad_value);side=p.data[0];break;
+ case Op::rate:{if(p.size!=2)return fail(Error::bad_length);const auto hz=u16(p.data.data());if(hz<1||hz>240)return fail(Error::bad_value);fps=hz;break;}
+ case Op::clock:if(p.size!=0)return fail(Error::bad_length);put64(r.data.data()+1,now);r.size=9;break;
+ case Op::list:if(p.size!=0)return fail(Error::bad_length);for(auto name:names){for(char ch:name)r.data[r.size++]=static_cast<uint8_t>(ch);r.data[r.size++]=0;}break;
+ default:return fail(Error::unknown_op);
+ }
+ return r;
+}
+}
