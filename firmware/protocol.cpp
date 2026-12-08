@@ -47,6 +47,14 @@ Packet Controller::handle(const Packet& p,uint64_t now){
  stats.uptime_us=now;
  for(auto value:stats.values()){put64(r.data.data()+r.size,value);r.size+=8;}
  break;}
+ case Op::bootsel:
+  if(p.size!=4)return fail(Error::bad_length);
+  if(p.data[0]!='B'||p.data[1]!='O'||p.data[2]!='O'||p.data[3]!='T')return fail(Error::bad_value);
+  boot_requested=true;break;
+ case Op::arm:
+  if(p.size!=1)return fail(Error::bad_length);
+  if(p.data[0]>1)return fail(Error::bad_value);
+  armed=p.data[0]!=0;break;
  default:return fail(Error::unknown_op);
  }
  return r;

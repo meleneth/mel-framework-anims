@@ -17,5 +17,12 @@ int main(){
  const auto reply=c.handle(stats,99);CHECK(reply.size==121&&reply.data[0]==0);
  CHECK(reply.data[1]==99&&reply.data[9]==0x34&&reply.data[10]==0x12&&reply.data[17]==2);
  stats.size=1;CHECK(c.handle(stats,100).data[0]==static_cast<uint8_t>(mel::Error::bad_length));
+ mel::Packet boot;boot.op=9;boot.size=4;
+ CHECK(!c.boot_requested&&!c.armed);CHECK(c.handle(boot,0).data[0]!=0&&!c.boot_requested);
+ boot.data[0]='B';boot.data[1]='O';boot.data[2]='O';boot.data[3]='T';
+ CHECK(c.handle(boot,0).data[0]==0&&c.boot_requested);
+ mel::Packet arm;arm.op=10;arm.size=1;arm.data[0]=2;
+ CHECK(c.handle(arm,0).data[0]!=0&&!c.armed);
+ arm.data[0]=1;CHECK(c.handle(arm,0).data[0]==0&&c.armed);
+ arm.data[0]=0;CHECK(c.handle(arm,0).data[0]==0&&!c.armed);
 }
-

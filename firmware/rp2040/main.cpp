@@ -4,6 +4,8 @@
 #include "pico/stdio_usb.h"
 #include "hardware/i2c.h"
 #include "tusb.h"
+#include "pico/bootrom.h"
+#include "hardware/watchdog.h"
 namespace {
 class Bus final:public mel::MatrixBus {
  mel::Stats& stats_;
@@ -24,25 +26,32 @@ public:
 };
 }
 int main(){
+ // Never use the SDB pin as a bootloader activity LED.
+ gpio_init(29);gpio_put(29,false);gpio_set_dir(29,GPIO_OUT);
+ if(watchdog_enable_caused_reboot())reset_usb_boot(0,0);
+ watchdog_enable(3000,false);
  mel::Controller controller;
- Bus bus(controller.stats);mel::Matrix matrix(bus);stdio_init_all();
+ Bus bus(controller.stats);mel::Matrix matrix(bus);if(!stdio_init_all())reset_usb_boot(0,0);
  gpio_init(0);gpio_pull_up(0);sleep_us(100);bool sleep_present=!gpio_get(0);
  gpio_pull_down(0);sleep_us(100);sleep_present=sleep_present||gpio_get(0);
  mel::Decoder decoder;auto& stats=controller.stats;
  uint64_t deadline=0,retry=0;bool active=false;
  unsigned previous_fps=controller.fps;
+ unsigned consecutive_failures=0;
  while(true){
+  watchdog_update();
   for(unsigned i=0;i<128;++i){
    int ch=getchar_timeout_us(0);if(ch<0)break;
    auto p=decoder.push(static_cast<uint8_t>(ch));stats.decode_errors=decoder.errors;
    if(p){auto response=mel::encode(controller.handle(*p,time_us_64()));for(unsigned j=0;j<response.size;++j)putchar_raw(response.bytes[j]);}
   }
+  if(controller.boot_requested){matrix.off();sleep_ms(100);reset_usb_boot(0,0);}
   const auto now=time_us_64();controller.advance(now);
   if(previous_fps!=controller.fps){deadline=now;previous_fps=controller.fps;}
-  const bool awake=tud_mounted()&&!tud_suspended()&&(!sleep_present||gpio_get(0));
+  const bool awake=controller.armed&&tud_mounted()&&!tud_suspended()&&(!sleep_present||gpio_get(0));
   if(!awake){if(active)matrix.off();active=false;deadline=now;}
   else if(!active&&now>=retry){
-   active=matrix.initialize();if(!active)++stats.init_failures;
+   active=matrix.initialize();if(!active){++stats.init_failures;if(++consecutive_failures>=3){matrix.off();reset_usb_boot(0,0);}}
    retry=time_us_64()+1000000;deadline=time_us_64();
   }
   else if(active&&now>=deadline){
@@ -59,8 +68,8 @@ int main(){
    const auto present_time=time_us_64()-rendered_at;
    stats.present_us+=present_time;
    stats.present_max_us=std::max(stats.present_max_us,present_time);
-   if(ok){++stats.presented;if(stats.i2c_transactions!=transactions)++stats.changed_frames;}
-   else{active=false;retry=time_us_64()+1000000;}
+   if(ok){consecutive_failures=0;++stats.presented;if(stats.i2c_transactions!=transactions)++stats.changed_frames;}
+   else{active=false;if(++consecutive_failures>=3){matrix.off();reset_usb_boot(0,0);}retry=time_us_64()+1000000;}
   }
   tight_loop_contents();
  }

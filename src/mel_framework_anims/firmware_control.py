@@ -183,7 +183,13 @@ def main():
     parser.add_argument("--list-scenes", action="store_true")
     parser.add_argument("--stats", action="store_true", help="Read lifetime device counters")
     parser.add_argument("--benchmark", type=float, metavar="SECONDS", help="Measure interval performance")
+    recovery = parser.add_mutually_exclusive_group()
+    recovery.add_argument("--bootloader", action="store_true", help="Enter ROM BOOTSEL on one explicitly selected custom device")
+    recovery.add_argument("--arm", action="store_true", help="Enable display output until reboot")
+    recovery.add_argument("--disarm", action="store_true", help="Disable display output")
     args = parser.parse_args()
+    if args.bootloader and (not args.device or len(args.device) != 1 or args.side is not None or args.assign_pair or args.fps is not None or args.switch or args.list_scenes or args.stats or args.benchmark is not None):
+        parser.error("--bootloader requires exactly one explicit --device and no other operations")
     if args.benchmark is not None and not 0.1 <= args.benchmark <= 3600:
         parser.error("--benchmark must be between 0.1 and 3600 seconds")
     paths = args.device or discover()
@@ -199,6 +205,13 @@ def main():
         devices = [stack.enter_context(Device(path)) for path in paths]
         for d in devices:
             d.identify()
+        if args.bootloader:
+            devices[0].request(9, b"BOOT")
+            print("BOOTSEL requested; verify ROM USB enumeration before any write")
+            return
+        for d in devices:
+            if args.arm or args.disarm:
+                d.request(10, bytes((int(args.arm),)))
         for i, d in enumerate(devices):
             if args.assign_pair or args.side is not None:
                 d.request(4, bytes((i if args.assign_pair else args.side,)))

@@ -56,3 +56,19 @@ Counters are lifetime cumulative since boot, except maxima (lifetime peak) and u
     mel-matrix --device /dev/ttyACM0 --switch panels --fps 240 --benchmark 10
 
 Benchmarks use differences in device counters, not host polling frequency. The two current scenes have deliberately slow visual motion, so changed FPS is expected to be lower than render FPS; a dense stress scene is still pending. Native build now runs the Python regression suite too.
+
+## Recovery-first firmware (mandatory preflight)
+
+Do not install this image until independent hardware BOOTSEL access has been identified and tested, or you explicitly accept that a failure before application startup can strand the module. Software recovery is not equivalent to hardware BOOTSEL.
+
+On every normal boot the LED driver stays physically disabled until an explicit arm command. USB remains available while disarmed. Opcode 10 takes one byte (0 disarm, 1 arm). Opcode 9 takes exactly ASCII BOOT and requests ROM bootloader after acknowledging. Both retain protocol v1 framing. A 3-second hardware watchdog is fed only in the main loop. A watchdog timeout that restarts into main immediately enters ROM BOOTSEL. Three consecutive matrix initialization/presentation failures also enter BOOTSEL. No activity LED is configured for ROM reset (GPIO29 is driver shutdown). The SDK additionally supports 1200-baud CDC reset and its vendor reset interface independently of our command parser, but both depend on working USB firmware.
+
+    mel-matrix --device /dev/ttyACM0 --bootloader
+    stty -F /dev/ttyACM0 1200
+
+Use one explicit custom device path at a time, never both. The 1200 baud command is a fallback for custom firmware only, not a documented stock reset. Verify disappearance of the selected CDC device and enumeration of the ROM bootloader before copying anything. No automatic flashing is implemented. Do not flash if the correct stock image is unavailable or board compatibility is unresolved. First prove stock -> ROM -> stock recovery using the correct board-specific official image, then test independent hardware recovery. After installing custom firmware, test both software bootloader paths while still disarmed before arming LED output. Keep the other module stock.
+
+    mel-matrix --device /dev/ttyACM0 --arm --switch panels
+    mel-matrix --device /dev/ttyACM0 --disarm
+
+The watchdog cannot protect against broken boot2, invalid startup code, loss of USB hardware or failure before watchdog setup. No hardware test of this recovery implementation has been performed yet.
