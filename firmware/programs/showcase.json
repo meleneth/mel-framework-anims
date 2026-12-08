@@ -1,0 +1,44 @@
+[
+  {
+    "scene": "panels",
+    "seconds": 10,
+    "transition": "slide",
+    "blend_seconds": 1.5
+  },
+  {
+    "scene": "aurora",
+    "seconds": 12,
+    "transition": "crossfade",
+    "blend_seconds": 2
+  },
+  {
+    "scene": "meshed-gears",
+    "seconds": 10,
+    "transition": "wipe",
+    "blend_seconds": 1
+  },
+  {
+    "scene": "floating-spheres",
+    "seconds": 12,
+    "transition": "dissolve",
+    "blend_seconds": 1.5
+  },
+  {
+    "scene": "matrix-rain",
+    "seconds": 10,
+    "transition": "slide",
+    "blend_seconds": 1
+  },
+  {
+    "scene": "lava-lamp",
+    "seconds": 12,
+    "transition": "crossfade",
+    "blend_seconds": 2
+  },
+  {
+    "scene": "storm-curtain",
+    "seconds": 10,
+    "transition": "crossfade",
+    "blend_seconds": 2
+  }
+]

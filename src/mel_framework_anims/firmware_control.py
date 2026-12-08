@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import binascii
 import fcntl
+import json
 import os
 import select
 import struct
@@ -167,7 +168,7 @@ def switch(devices, scene, lead_us=500_000, transition="cut", duration_us=1_000_
         raise ValueError("invalid transition or duration")
     if transition != "cut":
         for d in devices:
-            if d.request(12) != b"\x01":
+            if not (d.request(12)[0] & 1):
                 raise RuntimeError(f"{d.path}: transition support unavailable")
     ids = [d.scenes().index(scene) for d in devices]
     clocks = [d.clock() for d in devices]
@@ -186,13 +187,62 @@ def switch(devices, scene, lead_us=500_000, transition="cut", duration_us=1_000_
     return clocks
 
 
+def load_program(path):
+    data = json.loads(Path(path).read_text())
+    if not isinstance(data, list) or not 1 <= len(data) <= 32:
+        raise ValueError("program must contain 1–32 cues")
+    cues = []
+    for item in data:
+        if not isinstance(item, dict) or set(item) - {"scene", "seconds", "transition", "blend_seconds"}:
+            raise ValueError("invalid cue fields")
+        scene = item["scene"]
+        mode = item.get("transition", "cut")
+        if mode not in TRANSITIONS or not isinstance(scene, str):
+            raise ValueError("invalid cue scene or transition")
+        seconds = item["seconds"]
+        blend_seconds = item.get("blend_seconds", 0)
+        if (not isinstance(seconds, (int, float)) or not 0.001 <= seconds <= 3600
+                or not isinstance(blend_seconds, (int, float)) or not 0 <= blend_seconds <= 10):
+            raise ValueError("invalid cue duration")
+        duration = round(seconds * 1000)
+        blend = round(blend_seconds * 1000)
+        if not 1 <= duration <= 3600000 or not 0 <= blend <= min(10000, duration) or (mode == "cut") != (blend == 0):
+            raise ValueError("invalid cue duration or blend")
+        cues.append((scene, TRANSITIONS.index(mode), duration, blend))
+    return cues
+
+
+def start_program(devices, cues, lead_us=500_000):
+    payloads = []
+    for device in devices:
+        if not (device.request(12)[0] & 2):
+            raise RuntimeError(f"{device.path}: program capability missing")
+        names = device.scenes()
+        payloads.append(bytes((len(cues),)) + b"".join(
+            struct.pack("<BBII", names.index(scene), mode, duration, blend)
+            for scene, mode, duration, blend in cues))
+    clocks = [device.clock() for device in devices]
+    target = now_us() + lead_us
+    accepted = []
+    try:
+        for device, payload, (_, offset) in zip(devices, payloads, clocks):
+            device.request(13, struct.pack("<Q", target + offset) + payload)
+            accepted.append(device.path)
+    except Exception as exc:
+        raise RuntimeError(f"Program may be partial; accepted: {accepted}; reissue to resynchronize") from exc
+    return clocks
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", action="append", help="Explicit tty or by-id path; repeat for two panels")
     parser.add_argument("--side", type=int, choices=(0, 1), help="Assign viewport on a single device")
     parser.add_argument("--assign-pair", action="store_true", help="Assign explicit device order left then right")
     parser.add_argument("--fps", type=int, choices=range(1, 241), metavar="1..240")
-    parser.add_argument("--switch", metavar="SCENE")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--switch", metavar="SCENE")
+    selection.add_argument("--program", metavar="JSON", help="Upload a looping native animation program")
+    parser.add_argument("--program-status", action="store_true")
     parser.add_argument("--transition", choices=TRANSITIONS, default="cut")
     parser.add_argument("--duration", type=float, default=1.0, help="Transition seconds (0.001–10)")
     parser.add_argument("--list-scenes", action="store_true")
@@ -205,10 +255,11 @@ def main():
     args = parser.parse_args()
     if not 0.001 <= args.duration <= 10 or (args.transition != "cut" and not args.switch):
         parser.error("transition requires --switch and duration between 0.001 and 10 seconds")
-    if args.bootloader and (not args.device or len(args.device) != 1 or args.side is not None or args.assign_pair or args.fps is not None or args.switch or args.list_scenes or args.stats or args.benchmark is not None):
+    if args.bootloader and (not args.device or len(args.device) != 1 or args.side is not None or args.assign_pair or args.fps is not None or args.switch or args.program or args.program_status or args.list_scenes or args.stats or args.benchmark is not None):
         parser.error("--bootloader requires exactly one explicit --device and no other operations")
     if args.benchmark is not None and not 0.1 <= args.benchmark <= 3600:
         parser.error("--benchmark must be between 0.1 and 3600 seconds")
+    cues = load_program(args.program) if args.program else None
     paths = args.device or discover()
     if not paths:
         parser.error("no Mel Matrix devices found; specify --device")
@@ -239,8 +290,11 @@ def main():
         if args.switch:
             for d, (rtt, offset) in zip(devices, switch(devices, args.switch, transition=args.transition, duration_us=round(args.duration * 1_000_000))):
                 print(f"{d.path}: clock RTT={rtt} us offset={offset} us")
+        if cues:
+            for d, (rtt, offset) in zip(devices, start_program(devices, cues)):
+                print(f"{d.path}: program scheduled, clock RTT={rtt} us offset={offset} us")
         if args.benchmark is not None:
-            if args.switch:
+            if args.switch or cues:
                 time.sleep(0.6 + (args.duration if args.transition != "cut" else 0))
             before = [d.stats() for d in devices]
             time.sleep(args.benchmark)
@@ -249,6 +303,9 @@ def main():
         for d in devices:
             if args.stats:
                 print(d.path, d.stats())
+            if args.program_status:
+                active, pending, epoch, scheduled = struct.unpack("<BBQQ", d.request(14))
+                print(d.path, dict(program_active=bool(active), program_pending=bool(pending), epoch_us=epoch, scheduled_us=scheduled))
             print(d.path, d.status())
 
 

@@ -118,3 +118,23 @@ independently; no atomic multi-device transaction or drift correction.
 
 For benchmarks, the CLI waits until the scheduled transition completes.
 Native adaptations are not exact Python frame reproductions.
+
+## Autonomous programs
+
+    mel-matrix --program firmware/programs/showcase.json --arm --fps 120
+    mel-matrix --program-status
+
+Programs contain 1–32 cues, each with scene, seconds, transition and blend_seconds.
+Duration includes the incoming blend. First cue starts directly; subsequent
+cues (including the loop boundary) transition from the preceding live scene.
+The device calculates the current cue directly from elapsed time modulo
+cycle duration, so missed frames and suspended output do not accumulate
+sequencing errors. Manual scene switching exits the program at its scheduled
+boundary. Programs are volatile, not stored in flash.
+
+Opcode 13 payload: start LE64, count u8, then count records of scene u8,
+transition u8, duration LE32 milliseconds, blend LE32 milliseconds.
+Opcode 14 returns active u8, pending u8, active epoch LE64, pending epoch LE64.
+Opcode 12 is a capability bitmask: bit 0 transitions, bit 1 programs.
+Both panels receive the same program and independently execute it; clock
+drift and multi-device partial command failures remain possible.

@@ -58,7 +58,7 @@ int main(){
    const auto period=1000000u/controller.fps;
    const auto skipped=(now-deadline)/period;
    stats.missed+=skipped;deadline+=(skipped+1)*period;
-   const auto frame=controller.engine.frame(now).viewport(controller.side);
+   const auto frame=controller.frame(now).viewport(controller.side);
    const auto rendered_at=time_us_64();
    const auto render_time=rendered_at-now;
    ++stats.rendered;stats.render_us+=render_time;

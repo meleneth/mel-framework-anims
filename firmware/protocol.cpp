@@ -24,7 +24,28 @@ std::optional<Packet> Decoder::push(uint8_t byte){
  }
  return {};
 }
-void Controller::advance(uint64_t now){if(pending_&&now>=pending_->at){engine.select(pending_->id,pending_->at,pending_->type,pending_->duration);pending_.reset();}}
+Frame Controller::frame(uint64_t now) const {
+ return active_program_&&now>=active_program_->at?active_program_->program.frame(now-active_program_->at):engine.frame(now);
+}
+Scene Controller::current_scene(uint64_t now) const {
+ return active_program_&&now>=active_program_->at?active_program_->program.scene(now-active_program_->at):engine.scene;
+}
+uint64_t Controller::current_start(uint64_t now) const {
+ return active_program_&&now>=active_program_->at?now-active_program_->program.cue_elapsed(now-active_program_->at):engine.start;
+}
+void Controller::advance(uint64_t now){
+ if(pending_program_&&now>=pending_program_->at){active_program_=pending_program_;pending_program_.reset();}
+ if(pending_&&now>=pending_->at){
+  const auto p=*pending_;
+  if(active_program_){
+   const auto image=frame(p.at);
+   engine.select(p.id,p.at);
+   if(p.type!=Transition::cut&&p.duration)engine.outgoing=Engine::Outgoing{engine.scene,p.at,p.type,p.duration,image};
+   active_program_.reset();
+  }else engine.select(p.id,p.at,p.type,p.duration);
+  pending_.reset();
+ }
+}
 Packet Controller::handle(const Packet& p,uint64_t now){
  Packet r;r.op=static_cast<uint8_t>(p.op|0x80u);r.seq=p.seq;r.size=1;
  auto fail=[&](Error e){r.data[0]=static_cast<uint8_t>(e);return r;};
@@ -36,8 +57,8 @@ Packet Controller::handle(const Packet& p,uint64_t now){
  if(p.data[0]>=names.size())return fail(Error::bad_value);
  const auto at=u64(p.data.data()+1);
  if(at!=0&&at<now)return fail(Error::late);
- advance(now);pending_=Pending{p.data[0],at==0?now:at};advance(now);break;}
- case Op::status:if(p.size!=0)return fail(Error::bad_length);advance(now);r.data[1]=static_cast<uint8_t>(engine.scene);r.data[2]=static_cast<uint8_t>(side);put16(r.data.data()+3,static_cast<uint16_t>(fps));put64(r.data.data()+5,engine.start);r.data[13]=pending_?1:0;r.size=14;break;
+ advance(now);pending_program_.reset();pending_=Pending{p.data[0],at==0?now:at};advance(now);break;}
+ case Op::status:if(p.size!=0)return fail(Error::bad_length);advance(now);r.data[1]=static_cast<uint8_t>(current_scene(now));r.data[2]=static_cast<uint8_t>(side);put16(r.data.data()+3,static_cast<uint16_t>(fps));put64(r.data.data()+5,current_start(now));r.data[13]=(pending_||pending_program_)?1:0;r.size=14;break;
  case Op::viewport:if(p.size!=1)return fail(Error::bad_length);if(p.data[0]>1)return fail(Error::bad_value);side=p.data[0];break;
  case Op::rate:{if(p.size!=2)return fail(Error::bad_length);const auto hz=u16(p.data.data());if(hz<1||hz>240)return fail(Error::bad_value);fps=hz;break;}
  case Op::clock:if(p.size!=0)return fail(Error::bad_length);put64(r.data.data()+1,now);r.size=9;break;
@@ -61,10 +82,31 @@ Packet Controller::handle(const Packet& p,uint64_t now){
   if(p.data[0]>=names.size()||p.data[9]<1||p.data[9]>4||!duration||duration>10000000)return fail(Error::bad_value);
   if(at&&at<now)return fail(Error::late);
   advance(now);
-  pending_=Pending{p.data[0],at?at:now,static_cast<Transition>(p.data[9]),duration};advance(now);break;}
+  pending_program_.reset();pending_=Pending{p.data[0],at?at:now,static_cast<Transition>(p.data[9]),duration};advance(now);break;}
  case Op::capabilities:
   if(p.size)return fail(Error::bad_length);
-  r.data[1]=1;r.size=2;break;
+  r.data[1]=3;r.size=2;break;
+ case Op::program:{
+  if(p.size<9)return fail(Error::bad_length);
+  const auto at=u64(p.data.data());
+  const unsigned count=p.data[8];
+  if(!count||count>32||p.size!=9+count*10)return fail(Error::bad_length);
+  if(at&&at<now)return fail(Error::late);
+  std::array<Cue,32> cues{};
+  for(unsigned i=0;i<count;++i){
+   const auto* b=p.data.data()+9+i*10;
+   uint32_t duration=0,blend=0;
+   for(unsigned j=0;j<4;++j){duration|=static_cast<uint32_t>(b[2+j])<<(8*j);blend|=static_cast<uint32_t>(b[6+j])<<(8*j);}
+   cues[i]={static_cast<Scene>(b[0]),static_cast<Transition>(b[1]),duration,blend};
+  }
+  Program program;
+  if(!program.assign({cues.data(),count}))return fail(Error::bad_value);
+  advance(now);pending_.reset();pending_program_=ScheduledProgram{program,at?at:now};advance(now);break;}
+ case Op::program_status:
+  if(p.size)return fail(Error::bad_length);
+  advance(now);r.data[1]=active_program_?1:0;r.data[2]=pending_program_?1:0;
+  put64(r.data.data()+3,active_program_?active_program_->at:0);
+  put64(r.data.data()+11,pending_program_?pending_program_->at:0);r.size=19;break;
  default:return fail(Error::unknown_op);
  }
  return r;

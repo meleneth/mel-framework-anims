@@ -28,4 +28,17 @@ int main(){
  mel::Packet tr;tr.op=11;tr.size=18;tr.data[0]=2;tr.data[1]=200;tr.data[9]=1;tr.data[10]=100;
  CHECK(c.handle(tr,100).data[0]==0);c.advance(199);CHECK(c.engine.scene==mel::Scene::panels);c.advance(250);CHECK(c.engine.scene==mel::Scene::aurora&&c.engine.start==200&&c.engine.transitioning(250));CHECK(!c.engine.transitioning(300));
  tr.data[9]=99;CHECK(c.handle(tr,100).data[0]!=0);
+ mel::Packet program;program.op=13;program.size=29;program.data[0]=100;program.data[8]=2;
+ program.data[9]=1;program.data[11]=10;
+ program.data[19]=2;program.data[20]=1;program.data[21]=20;program.data[25]=5;
+ mel::Controller player;CHECK(player.handle(program,0).data[0]==0);player.advance(99);CHECK(player.current_scene(99)==mel::Scene::barber_pole);
+ player.advance(100);CHECK(player.current_scene(100)==mel::Scene::panels);
+ CHECK(player.frame(10100).pixels==mel::render(mel::Scene::panels,10000).pixels);
+ CHECK(player.current_scene(10100)==mel::Scene::aurora);
+ CHECK(player.current_scene(30100)==mel::Scene::panels);
+ CHECK(player.frame(30100).pixels==player.frame(60100).pixels);
+ auto before=player.frame(12000);mel::Packet manual;manual.op=11;manual.size=18;manual.data[0]=3;manual.data[9]=1;manual.data[10]=100;
+ CHECK(player.handle(manual,12000).data[0]==0);CHECK(player.frame(12000).pixels==before.pixels);
+ CHECK(player.current_scene(12100)==mel::Scene::lava_lamp);
+ program.data[20]=99;CHECK(player.handle(program,0).data[0]!=0);
 }
