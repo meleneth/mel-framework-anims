@@ -2,9 +2,7 @@
 
 Native-testable C++20 core, experimental RP2040 build target, not yet hardware verified. Two scenes: barber-pole and panels. Panels uses continuous fixed-point interpolation. The Python application remains unchanged.
 
-    cmake -S firmware -B build/firmware-native
-    cmake --build build/firmware-native
-    ctest --test-dir build/firmware-native --output-on-failure
+    ./firmware/build.sh native
 
 The logical canvas is 18x34 with two 9x34 viewports. Rendering depends on elapsed time, not frame count.
 
@@ -26,9 +24,10 @@ Latest valid scene selection replaces pending selection. Future changes activate
 
 ## Experimental RP2040 build
 
-    cmake -S firmware/rp2040 -B build/firmware-pico -DCMAKE_BUILD_TYPE=Release
-    cmake --build build/firmware-pico
+    ./firmware/build.sh
 
-Requires Pico SDK with TinyUSB submodule and ARM GCC. Expected output mel_matrix.uf2. Do not flash until cross-build and module revision have been verified. Supports DVT/later wiring only, not EVT. Uses GPIO 26/27 I2C1 at 1 MHz, address 0x30, GPIO29 shutdown, GPIO0 sleep detection. Scaling is fixed at 50, unused channels zero. Initialization blanks PWM before enabling software output. I2C failures disable hardware and retry after a second. USB uses SDK CDC stdio; currently requires an open host connection to illuminate. No autonomous USB disconnect operation, DMA, dual core or measured FPS yet. Verify binary transparency and USB suspend behavior before deployment. Physical DIP2 boot recovery is retained; use official Framework recovery documentation.
+Docker is the only host build dependency. The Debian Trixie image contains ARM GCC, native GCC, CMake, Ninja and Pico SDK 2.3.1 pinned to its commit with recursive submodules. The default build runs native tests before cross-compiling. Use `./firmware/build.sh pico` for a cross-build alone. Outputs are owned by the calling user, under `build/docker-pico/`; expected output `mel_matrix.uf2`. No USB passthrough or privileged container is used. The base image and Debian package versions are not digest-pinned. Do not flash until cross-build and module revision have been verified. Supports DVT/later wiring only, not EVT. Uses GPIO 26/27 I2C1 at 1 MHz, address 0x30, GPIO29 shutdown, GPIO0 sleep detection. Scaling is fixed at 50, unused channels zero. Initialization blanks PWM before enabling software output. I2C failures disable hardware and retry after a second. USB uses SDK CDC stdio; currently requires an open host connection to illuminate. No autonomous USB disconnect operation, DMA, dual core or measured FPS yet. Verify binary transparency and USB suspend behavior before deployment. Physical DIP2 boot recovery is retained; use official Framework recovery documentation.
 
 Register mapping and initialization referenced from FrameworkComputer/is31fl3741-rs src/devices.rs and src/lib.rs, and FrameworkComputer/inputmodule-rs ledmatrix/src/main.rs and fl16-inputmodules/src/led_hal.rs. Mapping is the DVT CALC_PIXEL table expressed as linear register offsets; not EVT. The upstream sources should be pinned and license notices reviewed before distributing firmware.
+
+The container build has not yet been executed on a Docker-capable host.
