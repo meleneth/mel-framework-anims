@@ -1,5 +1,6 @@
 #include "matrix.hpp"
 #include "protocol.hpp"
+#include "default_showcase.hpp"
 #include "pico/stdlib.h"
 #include "pico/stdio_usb.h"
 #include "hardware/i2c.h"
@@ -34,6 +35,12 @@ int main(){
  Bus bus(controller.stats);mel::Matrix matrix(bus);if(!stdio_init_all())reset_usb_boot(0,0);
  gpio_init(0);gpio_pull_up(0);sleep_us(100);bool sleep_present=!gpio_get(0);
  gpio_pull_down(0);sleep_us(100);sleep_present=sleep_present||gpio_get(0);
+ // Default playback begins after a recovery window; USB commands are
+ // serviced throughout. Watchdog-reset boots still enter ROM instead.
+ controller.side=MEL_DEFAULT_SIDE;
+ const auto startup_at=time_us_64()+2000000;
+ if(!controller.start_default(mel::default_cues,startup_at))reset_usb_boot(0,0);
+ controller.armed=true;
  mel::Decoder decoder;auto& stats=controller.stats;
  uint64_t deadline=0,retry=0;bool active=false;
  unsigned previous_fps=controller.fps;
@@ -48,7 +55,7 @@ int main(){
   if(controller.boot_requested){matrix.off();sleep_ms(100);reset_usb_boot(0,0);}
   const auto now=time_us_64();controller.advance(now);
   if(previous_fps!=controller.fps){deadline=now;previous_fps=controller.fps;}
-  const bool awake=controller.armed&&tud_mounted()&&!tud_suspended()&&(!sleep_present||gpio_get(0));
+  const bool awake=now>=startup_at&&controller.armed&&tud_mounted()&&!tud_suspended()&&(!sleep_present||gpio_get(0));
   if(!awake){if(active)matrix.off();active=false;deadline=now;}
   else if(!active&&now>=retry){
    active=matrix.initialize();if(!active){++stats.init_failures;if(++consecutive_failures>=3){matrix.off();reset_usb_boot(0,0);}}

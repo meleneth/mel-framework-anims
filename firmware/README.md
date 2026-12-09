@@ -177,3 +177,18 @@ dna, moire, radar, fireworks, digital-clockwork, plasma. Rotating checkerboard
 is now near the beginning. All effects remain functions of elapsed time.
 The build prints raw binary flash occupancy against the verified 1 MiB
 capacity (not the UF2 container size). No new image or video assets required.
+
+## Boot-time showcase and six graphics studies
+
+Normal boot now arms the display after a two-second USB recovery window,
+subject to USB and sleep gating. The showcase is compiled from the same JSON
+used by the host. Build produces separate left/right UF2s with baked viewport
+defaults; flash-both chooses by physical port, disarms each module after flash,
+then schedules a shared epoch and arms both unless --disarmed is specified.
+After a cold boot the two clocks start independently, so exact phase alignment
+is not guaranteed without a host resynchronization. Watchdog and ROM recovery
+remain unchanged. --disarmed is volatile.
+
+Added Julia fractal, bounded Conway Life replay, heightfield voxel flight,
+articulated walker, signed-distance morph, and analytic sphere/floor raycasting.
+The showcase has 31 artistic scenes. CPU cost remains to be measured.

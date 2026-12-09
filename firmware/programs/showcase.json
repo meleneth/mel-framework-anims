@@ -18,6 +18,12 @@
     "blend_seconds": 2
   },
   {
+    "scene": "julia",
+    "seconds": 12,
+    "transition": "iris",
+    "blend_seconds": 1.5
+  },
+  {
     "scene": "dna",
     "seconds": 12,
     "transition": "shutters",
@@ -27,6 +33,12 @@
     "scene": "panels",
     "seconds": 10,
     "transition": "shutters",
+    "blend_seconds": 1.5
+  },
+  {
+    "scene": "life",
+    "seconds": 12,
+    "transition": "dissolve",
     "blend_seconds": 1.5
   },
   {
@@ -42,6 +54,12 @@
     "blend_seconds": 2
   },
   {
+    "scene": "voxel-flight",
+    "seconds": 12,
+    "transition": "slide",
+    "blend_seconds": 1.5
+  },
+  {
     "scene": "event-horizon",
     "seconds": 14,
     "transition": "iris",
@@ -51,6 +69,12 @@
     "scene": "fireworks",
     "seconds": 14,
     "transition": "dissolve",
+    "blend_seconds": 1.5
+  },
+  {
+    "scene": "walker",
+    "seconds": 12,
+    "transition": "shutters",
     "blend_seconds": 1.5
   },
   {
@@ -66,6 +90,12 @@
     "blend_seconds": 1.5
   },
   {
+    "scene": "morph",
+    "seconds": 12,
+    "transition": "crossfade",
+    "blend_seconds": 1.5
+  },
+  {
     "scene": "star-tunnel",
     "seconds": 12,
     "transition": "iris",
@@ -76,6 +106,12 @@
     "seconds": 10,
     "transition": "slide",
     "blend_seconds": 1
+  },
+  {
+    "scene": "raycast",
+    "seconds": 12,
+    "transition": "ripple",
+    "blend_seconds": 1.5
   },
   {
     "scene": "floating-spheres",

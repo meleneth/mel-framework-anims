@@ -41,6 +41,10 @@ public:
  bool boot_requested=false;
  bool armed=false;
  unsigned side=0, fps=120;
+ bool start_default(std::span<const Cue> cues,uint64_t at){
+  Program p;if(!p.assign(cues))return false;
+  pending_.reset();pending_program_=ScheduledProgram{p,at};return true;
+ }
  void advance(uint64_t now);
  Frame frame(uint64_t now) const;
  Scene current_scene(uint64_t now) const;

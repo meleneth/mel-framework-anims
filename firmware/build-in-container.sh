@@ -12,7 +12,7 @@ if [[ "$mode" == all || "$mode" == native ]]; then
   PYTHONPATH=src python3 -m unittest discover -s tests -v
 fi
 if [[ "$mode" == all || "$mode" == pico ]]; then
-  cmake -S firmware/rp2040 -B build/docker-pico -G Ninja -DCMAKE_BUILD_TYPE=Release
+  cmake -S firmware/rp2040 -B build/docker-pico -G Ninja -DCMAKE_BUILD_TYPE=Release -DMEL_DEFAULT_SIDE=0
   cmake --build build/docker-pico
   test -s build/docker-pico/mel_matrix.uf2
   arm-none-eabi-size build/docker-pico/mel_matrix.elf
@@ -24,5 +24,8 @@ if used > capacity:
     raise SystemExit("Firmware exceeds verified 1 MiB flash capacity")
 print(f"Flash image: {used:,} / {capacity:,} bytes ({used/capacity:.2%}); {capacity-used:,} bytes remaining")
 PY
-  printf 'UF2: build/docker-pico/mel_matrix.uf2\n'
+  cmake -S firmware/rp2040 -B build/docker-pico-left -G Ninja -DCMAKE_BUILD_TYPE=Release -DMEL_DEFAULT_SIDE=1
+  cmake --build build/docker-pico-left
+  test -s build/docker-pico-left/mel_matrix.uf2
+  printf 'UF2: build/docker-pico/mel_matrix.uf2 (right), build/docker-pico-left/mel_matrix.uf2 (left)\n'
 fi

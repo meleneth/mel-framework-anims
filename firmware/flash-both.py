@@ -175,10 +175,11 @@ def main():
         if stock:
             backup_stock(node, port)
         require_rom(node)
-        pico("load", "-v", "-x", "/workspace/build/docker-pico/mel_matrix.uf2")
+        image = "docker-pico-left" if path == paths[0] else "docker-pico"
+        pico("load", "-v", "-x", f"/workspace/build/{image}/mel_matrix.uf2")
         wait_for(lambda: Path(path).exists() and identity(node)[2] == "Mel Matrix",
                  f"custom firmware at {node.name}")
-        control("--device", path, "--list-scenes", "--stats")
+        control("--device", path, "--disarm", "--list-scenes", "--stats")
     # Observed hardware convention: physical left takes viewport 1.
     for path, side in zip(paths, (1, 0)):
         control("--device", path, "--side", str(side), "--fps", str(args.fps))

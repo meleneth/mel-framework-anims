@@ -359,6 +359,107 @@ Frame plasma(float t){
  }
  return f;
 }
+Frame julia(float t){
+ Frame f;const float cr=-.72f+.12f*wave(t*.021f),ci=.22f+.15f*wave(t*.017f);
+ const float zoom=1.05f+.32f*wave(t*.013f);
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  float a=(static_cast<float>(x)-8.5f)*.15f*zoom,b=(static_cast<float>(y)-16.5f)*.12f*zoom;
+  unsigned n=0;while(n<22&&a*a+b*b<4.f){const float next=a*a-b*b+cr;b=2.f*a*b+ci;a=next;++n;}
+  f.dot(x,y,static_cast<uint8_t>(n==22?240:std::min(220u,n*11u)));
+ }
+ return f;
+}
+Frame life(uint64_t elapsed){
+ // Restart from a deterministic seed each 12-second chapter; bounded seek.
+ const uint64_t chapter=elapsed/12000000;
+ const unsigned generation=static_cast<unsigned>((elapsed%12000000)/400000);
+ uint32_t seed=static_cast<uint32_t>(chapter)*0x9e3779b9u+0x51f3u;if(!seed)seed=1;
+ std::array<uint8_t,width*height> cells{},next{},trail{};
+ for(auto& c:cells)c=static_cast<uint8_t>(random_step(seed)%5<2);
+ for(unsigned step=0;step<=generation;++step){
+  for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+   const unsigned i=static_cast<unsigned>(y*width+x);unsigned count=0;
+   for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx)if(dx||dy)
+    count+=cells[static_cast<unsigned>(((y+dy+height)%height)*width+(x+dx+width)%width)];
+   next[i]=static_cast<uint8_t>(count==3||(cells[i]&&count==2));
+   trail[i]=cells[i]?255:static_cast<uint8_t>(trail[i]*2u/3u);
+  }
+  cells=next;
+ }
+ Frame f;f.pixels=trail;return f;
+}
+float terrain(float x,float z){return 2.5f+1.4f*wave(x*.48f)+1.1f*wave(z*.36f)+.8f*wave(x*.32f+z*.27f);}
+Frame voxel(float t){
+ Frame f;const float travel=t*.12f,camera=5.4f+.5f*wave(t*.025f);
+ for(int x=0;x<width;++x){
+  int ceiling=height;
+  for(int step=1;step<=24&&ceiling>0;++step){
+   const float z=static_cast<float>(step)*.7f;
+   const float wx=(static_cast<float>(x)-8.5f)*z*.12f+2.f*wave(t*.03f);
+   const float h=terrain(wx,travel+z);
+   const int top=std::clamp(static_cast<int>(16.f+(camera-h)*12.f/z),0,height);
+   const float shade=205.f-static_cast<float>(step)*6.f+20.f*(terrain(wx+.25f,travel+z)-h);
+   for(int y=top;y<ceiling;++y)f.dot(x,y,gray(shade));
+   ceiling=std::min(ceiling,top);
+  }
+ }
+ return f;
+}
+void soft_line(Frame& f,float x,float y,float x2,float y2,float level){
+ const int count=std::max(1,static_cast<int>(std::ceil(std::max(std::abs(x2-x),std::abs(y2-y))*2.f)));
+ for(int i=0;i<=count;++i){const float q=static_cast<float>(i)/static_cast<float>(count);soft_dot(f,x+(x2-x)*q,y+(y2-y)*q,level);}
+}
+Frame walker(float t){
+ Frame f,limbs;const float phase=t*.23f,cx=8.5f+2.f*wave(t*.035f),hip=18.f+.7f*wave(phase*2.f);
+ const float shoulder=hip-7.f;
+ soft_line(f,cx,hip,cx,shoulder,220);
+ for(unsigned side=0;side<2;++side){
+  const float a=phase+static_cast<float>(side)*tau*.5f,sign=side?1.f:-1.f;
+  const float kneeX=cx+sign*2.f+2.4f*wave(a),kneeY=hip+5.f;
+  const float footX=cx+sign*2.5f+4.f*wave(a),footY=29.f-3.f*std::max(0.f,std::cos(a));
+  soft_line(limbs,cx,hip,kneeX,kneeY,180);soft_line(limbs,kneeX,kneeY,footX,footY,240);
+  const float elbowX=cx+sign*3.f-2.f*wave(a),elbowY=shoulder+4.f;
+  soft_line(limbs,cx,shoulder,elbowX,elbowY,150);soft_line(limbs,elbowX,elbowY,elbowX-wave(a)*2.f,elbowY+4.f,220);
+ }
+ for(int y=-2;y<=2;++y)for(int x=-2;x<=2;++x)if(x*x+y*y<=5)soft_dot(f,cx+static_cast<float>(x),shoulder-3.f+static_cast<float>(y),210);
+ composite(f,limbs,Blend::maximum);
+ for(int x=0;x<width;++x)if((x+static_cast<int>(t*.3f))%4==0)f.dot(x,31,80);
+ return f;
+}
+Frame morph(float t){
+ Frame f;const float a=t*.025f,c=std::cos(a),s=wave(a),blend=.5f+.5f*wave(t*.035f);
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  const float dx=static_cast<float>(x)-8.5f,dy=static_cast<float>(y)-16.5f;
+  const float u=dx*c-dy*s,v=dx*s+dy*c;
+  const float circle=std::sqrt(u*u+v*v)-6.f;
+  const float bx=std::abs(u)-4.8f,by=std::abs(v)-4.8f;
+  const float square=std::sqrt(std::max(0.f,bx)*std::max(0.f,bx)+std::max(0.f,by)*std::max(0.f,by))+std::min(0.f,std::max(bx,by));
+  const float d=circle*(1.f-blend)+square*blend;
+  f.dot(x,y,gray(230.f-std::abs(d)*100.f));
+ }
+ return f;
+}
+Frame raycast(float t){
+ // Analytic ray intersections with two moving spheres and a floor.
+ Frame f;
+ const float centers[2][3]={{2.f*wave(t*.06f),-.7f,4.5f},{1.8f*std::cos(t*.047f),.8f,6.f}};
+ for(int y=0;y<height;++y)for(int x=0;x<width;++x){
+  float dx=(static_cast<float>(x)-8.5f)*.085f,dy=(16.5f-static_cast<float>(y))*.07f,dz=1.f;
+  const float norm=1.f/std::sqrt(dx*dx+dy*dy+1.f);dx*=norm;dy*=norm;dz*=norm;
+  float nearest=100.f,light=0.f;
+  if(dy<-.03f){nearest=-1.8f/dy;const int tile=static_cast<int>(std::floor(dx*nearest))+static_cast<int>(std::floor(dz*nearest+t*.07f));light=(tile%2?35.f:85.f)/(1.f+nearest*.08f);}
+  for(const auto& p:centers){
+   const float dot=dx*p[0]+dy*p[1]+dz*p[2],disc=dot*dot-(p[0]*p[0]+p[1]*p[1]+p[2]*p[2]-1.45f*1.45f);
+   if(disc<0.f)continue;
+   const float hit=dot-std::sqrt(disc);
+   if(hit<=0.f||hit>=nearest)continue;
+   nearest=hit;const float nx=(dx*hit-p[0])/1.45f,ny=(dy*hit-p[1])/1.45f,nz=(dz*hit-p[2])/1.45f;
+   light=30.f+220.f*std::max(0.f,-.4f*nx+.6f*ny-.69f*nz);
+  }
+  f.dot(x,y,gray(light));
+ }
+ return f;
+}
 }
 Frame render_effect(Scene scene,uint64_t elapsed_us){
  // Bounded phase avoids losing fractional precision on long-running devices.
@@ -389,6 +490,12 @@ Frame render_effect(Scene scene,uint64_t elapsed_us){
   case Scene::fireworks:return fireworks(elapsed_us);
   case Scene::digital_clockwork:return clockwork(t);
   case Scene::plasma:return plasma(t);
+  case Scene::julia:return julia(t);
+  case Scene::life:return life(elapsed_us);
+  case Scene::voxel_flight:return voxel(t);
+  case Scene::walker:return walker(t);
+  case Scene::morph:return morph(t);
+  case Scene::raycast:return raycast(t);
   default:return {};
  }
 }
